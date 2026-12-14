@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棱镜纪元 · Prismatica — 光色衰减 & 三合一正交蓝图原型 v3</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .viewport-wrap { position: relative; overflow: hidden; background: #0a0e1a; }
+    canvas#glCanvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; }
+    .tilt-shift-overlay {
+      pointer-events: none; position: absolute; inset: 0;
+      backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px);
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.25) 10%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.3) 90%, rgba(0,0,0,0.88) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.25) 10%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.3) 90%, rgba(0,0,0,0.88) 100%);
+      transition: opacity 0.2s ease;
+    }
+    .vignette-overlay {
+      pointer-events: none; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(6,8,18,0.45) 100%);
+    }
+    .hud-glass {
+      background: rgba(11, 16, 29, 0.84);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.15); color: #f1f5f9;
+    }
+    .slot-active {
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.2) !important;
+    }
+    .bp-tab-active {
+      border-color: #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.22) !important;
+      color: #e0f2fe !important;
+    }
+    .callout-pop { pointer-events: none; animation: popFade 0.95s ease-out forwards; }
+    @keyframes popFade {
+      0% { opacity: 0; transform: translate(-50%, 8px) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, 0px) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -26px) scale(1.0); }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-4 space-y-3">
+    <!-- Top Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 border border-[var(--border)]" style="background: linear-gradient(135deg, #ef4444 0%, #22c55e 50%, #3b82f6 100%); color: #fff;">
+          ◈
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base font-bold leading-tight truncate">棱镜纪元 · 明暗光色衰减 & 三合一正交蓝图原型 v3</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">漫射魔晶 · 明线衰减 · 90°正交切面蓝图</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">白光分摊通吃 vs 纯色满载超频 · 玻璃透光 · 混色(红+蓝=紫) · Tab单层CT切面 + V正交顶视 + 框选蓝图复制</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="toggleModeBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">
+          🏗 自由建造中 (B切战斗)
+        </button>
+        <button id="blueprintBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-sky-500/60 bg-[var(--background)] hover:border-sky-400 cursor-pointer transition">
+          ✦ Tab 三合一工程蓝图
+        </button>
+        <button id="orthoBtn" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">
+          📐 V 正交顶视: 关
+        </button>
+        <button id="camLockBtn" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">
+          🔓 视角自由 (Q/E转)
+        </button>
+        <button id="resetWorldBtn" class="px-2.5 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">
+          ↻ 重置世界
+        </button>
+      </div>
+    </header>
+
+    <!-- Main WebGL2 Viewport -->
+    <div class="viewport-wrap rounded-xl border border-[var(--border)] shadow-lg">
+      <canvas id="glCanvas" width="1120" height="630"></canvas>
+      <div id="tiltShiftLayer" class="tilt-shift-overlay"></div>
+      <div class="vignette-overlay"></div>
+      <div id="calloutLayer" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+      <!-- Top-Left Status & Live Optical Probe HUD -->
+      <div class="hud-glass absolute top-3 left-3 rounded-lg px-3 py-2 space-y-1.5 text-xs max-w-sm">
+        <div class="flex items-center justify-between gap-4">
+          <span id="modeTitle" class="font-bold text-amber-300">🏗 HD-2D 原子体素建造</span>
+          <span id="fpsReadout" class="font-mono text-slate-300">60 FPS</span>
+        </div>
+        <div class="flex items-center gap-3 text-slate-300">
+          <span>生命 <strong id="hpText" class="text-rose-300 font-mono">120</strong></span>
+          <span>耐力 <strong id="stamText" class="text-emerald-300 font-mono">100</strong></span>
+          <span id="camAngleText" class="font-mono">Y=2.0</span>
+        </div>
+        <!-- Live Optical Probe Readout (Shows RGB intensity & Device status at cursor!) -->
+        <div id="probeBox" class="pt-1 border-t border-white/15 text-sky-200 font-mono leading-snug">
+          光学探针: 移动鼠标查看任意格子的光强与色彩状态
+        </div>
+        <div id="cutawayBadge" class="hidden pt-1 border-t border-white/15 text-sky-300 font-semibold">
+          ✂ 自动智能剖切已生效（室内零遮挡）
+        </div>
+        <div id="buffBadge" class="hidden pt-1 border-t border-white/15 text-amber-300 font-semibold">
+          ✦ 信标附魔生效中: <span id="buffName">炽焰超载</span> (<span id="buffTimer" class="font-mono">8.0s</span>)
+        </div>
+      </div>
+
+      <!-- Right-Side CT Single-Layer Floor Elevator (Visible in Blueprint Mode — 100% Zero Misclick!) -->
+      <div id="ctElevator" class="hidden hud-glass absolute top-3 right-3 rounded-xl p-2 flex flex-col items-center gap-1 text-xs">
+        <div class="font-bold text-sky-300 pb-1 border-b border-white/15 text-center leading-tight">CT 单层切面<br/><span class="text-slate-400 font-normal">PgUp/PgDn</span></div>
+        <div id="sliceButtons" class="flex flex-col-reverse gap-1"></div>
+      </div>
+
+      <!-- Top-Right Compact Stats (When NOT in Blueprint Mode) -->
+      <div id="normalStats" class="hud-glass absolute top-3 right-3 rounded-lg px-3 py-2 text-xs space-y-1 text-right">
+        <div id="opticSummary" class="font-mono text-sky-300">明线光束: 0 · 激活信标: 0</div>
+        <div class="text-slate-300">按 <code class="px-1 rounded bg-white/10">Tab</code> 开启三合一正交蓝图</div>
+        <div class="text-slate-300">按 <code class="px-1 rounded bg-white/10">V</code> 切换 90° 纯正交俯视</div>
+      </div>
+
+      <!-- Bottom-Center Adaptive Toolbar -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 w-[96%] max-w-5xl flex flex-col items-center gap-1.5">
+
+        <!-- === 3-IN-1 ENGINEERING BLUEPRINT TOOLBAR === -->
+        <div id="blueprintBar" class="hidden hud-glass rounded-xl p-2 w-full max-w-4xl space-y-2 border-sky-400/60">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button data-bptab="0" class="bp-tab bp-tab-active px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold cursor-pointer">
+                ① 光强与色彩热力图
+              </button>
+              <button data-bptab="1" class="bp-tab px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold cursor-pointer">
+                ② 暗线光缆拖拽铺设
+              </button>
+              <button data-bptab="2" class="bp-tab px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold cursor-pointer">
+                ③ 框选建筑复制 & 虚影粘贴
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="bpOrthoShortcut" class="px-2.5 py-1 rounded-lg border border-sky-400/60 bg-sky-500/20 text-xs font-semibold text-sky-200 cursor-pointer">
+                📐 V 切换90°正交顶视
+              </button>
+              <button id="bpExitBtn" class="px-2.5 py-1 rounded-lg border border-white/20 text-xs cursor-pointer hover:border-rose-400">
+                退出蓝图 (Tab)
+              </button>
+            </div>
+          </div>
+
+          <!-- Context sub-controls per Blueprint Tab -->
+          <div id="bpSub0" class="text-xs text-slate-200 flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-white/10">
+            <span>☀ 实时显示当前层 <strong>Y=<span class="cur-slice-txt">2</span></strong> 的水晶漫射光圈 + 明线衰减光强。<strong>左键点击任意光学信标</strong>可直接切换它的「接收色频道」！</span>
+            <span class="font-mono text-amber-300">未亮(&lt;20) · 运转(20+) · ⚡超频(60+)</span>
+          </div>
+          <div id="bpSub1" class="hidden text-xs text-slate-200 flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-white/10">
+            <span>═ <strong>按住左键拖拽</strong>一笔铺设暗线光缆（自动穿进实心土/石/木块内部！），<strong>右键拖拽</strong>擦除暗线不伤墙体；切上下层即可接通垂直立管（▲/▼）。</span>
+            <span class="font-mono text-sky-300">低损耗 -1/格 · 多色WDM复用</span>
+          </div>
+          <div id="bpSub2" class="hidden text-xs text-slate-200 flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-white/10">
+            <div class="flex items-center gap-1.5">
+              <button id="bpCopyModeBtn" class="px-2.5 py-1 rounded-md border border-amber-400 bg-amber-500/25 text-amber-200 font-semibold cursor-pointer">
+                ✂ 拖拽框选复制 (3D整栋抓取)
+              </button>
+              <button id="bpPasteModeBtn" class="px-2.5 py-1 rounded-md border border-white/20 cursor-pointer">
+                👻 虚影投影粘贴 (R旋转90°)
+              </button>
+              <button id="bpRotGhostBtn" class="px-2 py-1 rounded-md border border-white/20 cursor-pointer">↻ 旋转虚影 (R)</button>
+            </div>
+            <span id="bpClipInfo" class="font-mono text-emerald-300">已存蓝图: 默认哨塔样本</span>
+          </div>
+        </div>
+
+        <!-- === ATOMIC VOXEL & LIGHT-COLOR BUILD BAR === -->
+        <div id="buildBar" class="hud-glass rounded-xl p-1.5 space-y-1.5">
+          <div class="flex items-center gap-1 flex-wrap justify-center">
+            <button data-b="2" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer">[1]泥土</button>
+            <button data-b="3" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer">[2]石砖</button>
+            <button data-b="4" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer">[3]原木</button>
+            <button data-b="6" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-cyan-200">[4]透光玻璃</button>
+            <button data-b="5" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-emerald-300">[5]单向平台</button>
+            <button data-b="7" class="build-slot slot-active px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer font-semibold text-sky-300">[6]魔晶光源</button>
+            <button data-b="8" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-slate-200">[7]反射镜</button>
+            <button data-b="9" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-pink-300">[8]分光棱镜</button>
+            <button data-b="10" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-amber-300">[9]色频信标</button>
+            <button data-b="11" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-orange-300">[0]火把</button>
+          </div>
+          <!-- Contextual Color / Orientation / Shape Strip -->
+          <div class="flex items-center justify-center gap-2 flex-wrap pt-1 border-t border-white/10 text-xs">
+            <span class="text-slate-300">光源/设备色频:</span>
+            <button data-col="1" class="col-btn px-2 py-0.5 rounded border border-red-400 bg-red-500/25 text-red-200 cursor-pointer font-semibold">红</button>
+            <button data-col="2" class="col-btn px-2 py-0.5 rounded border border-white/20 text-green-300 cursor-pointer">绿</button>
+            <button data-col="4" class="col-btn px-2 py-0.5 rounded border border-white/20 text-sky-300 cursor-pointer">蓝</button>
+            <button data-col="7" class="col-btn px-2 py-0.5 rounded border border-white/20 text-white cursor-pointer">白(全谱)</button>
+            <button data-col="5" class="col-btn px-2 py-0.5 rounded border border-white/20 text-purple-300 cursor-pointer">紫(红+蓝)</button>
+            <button data-col="3" class="col-btn px-2 py-0.5 rounded border border-white/20 text-amber-300 cursor-pointer">黄(红+绿)</button>
+            <button data-col="6" class="col-btn px-2 py-0.5 rounded border border-white/20 text-teal-300 cursor-pointer">青(绿+蓝)</button>
+            <span class="text-white/20">|</span>
+            <button id="rotPropBtn" class="px-2 py-0.5 rounded border border-sky-400/60 bg-sky-500/20 text-sky-200 cursor-pointer font-mono">
+              R 旋转/形态: 东 → / 完整块
+            </button>
+          </div>
+        </div>
+
+        <!-- === COMBAT WEAPONS BAR === -->
+        <div id="combatBar" class="hidden hud-glass rounded-xl p-1.5 flex items-center gap-1.5 flex-wrap justify-center">
+          <button data-w="0" class="weapon-slot slot-active px-3 py-1 rounded-lg border border-white/15 text-left cursor-pointer">
+            <div class="text-xs font-bold text-amber-200">[1] 流光太刀</div>
+            <div class="text-xs text-slate-300">三段斩 · 右键/F 居合突刺</div>
+          </button>
+          <button data-w="1" class="weapon-slot px-3 py-1 rounded-lg border border-white/15 text-left cursor-pointer">
+            <div class="text-xs font-bold text-sky-200">[2] 星辉魔导铳</div>
+            <div class="text-xs text-slate-300">走射 · 右键/F 后跃齐射</div>
+          </button>
+          <button data-w="2" class="weapon-slot px-3 py-1 rounded-lg border border-white/15 text-left cursor-pointer">
+            <div class="text-xs font-bold text-purple-200">[3] 绯红奥术杖</div>
+            <div class="text-xs text-slate-300">追踪弹 · 右键/F 星陨爆破</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Quick-Try Walkthrough -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-1">
+        <div class="font-bold">1. 明线衰减 + 玻璃透光 + 分光</div>
+        <div class="text-[var(--muted-foreground)]">
+          看右侧广场：<strong>白光魔晶</strong>射出明线穿过<strong>透光玻璃墙</strong>，经<strong>分光棱镜</strong>拆成纯净红/绿/蓝三色光束，光束越远越细暗（空气衰减 -8/格）！
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-1">
+        <div class="font-bold">2. 白光分摊 vs 纯色超频 & 混色</div>
+        <div class="text-[var(--muted-foreground)]">
+          广场南侧：<strong>红晶 + 蓝晶</strong>明线交汇自动合成<strong>奥术紫光</strong>，瞬间让紫光信标<strong>⚡满载超频</strong>！旁边的绿晶仅靠<strong>漫射光圈</strong>就零布线点亮了绿光信标！
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-1">
+        <div class="font-bold">3. Tab 单层CT切面 + V 纯正交</div>
+        <div class="text-[var(--muted-foreground)]">
+          按 <code class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">Tab</code> 再按 <code class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">V</code> 切到 <strong>90°无畸变正交工程图</strong>！右侧选任意高度 <code class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">Y=0..8</code>，鼠标严格锁定该层绝不点偏，按住左键直接一笔拖拽铺暗线！
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 space-y-1">
+        <div class="font-bold">4. 框选建筑复制 & 虚影旋转粘贴</div>
+        <div class="text-[var(--muted-foreground)]">
+          在蓝图切到 <strong>③ 框选复制</strong>，在正交图上直接框选西北角的<strong>双层石木小屋</strong>，再点<strong>虚影粘贴</strong>，按 <code class="px-1 rounded bg-[var(--background)] border border-[var(--border)]">R</code> 旋转 90°，左键一键复刻整栋房子！
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 3D MATRIX MATH (Perspective + Pure Orthographic CAD Matrix!)
+    // =========================================================================
+    function mat4Identity() { const m = new Float32Array(16); m[0]=m[5]=m[10]=m[15]=1; return m; }
+    function mat4Perspective(fovy, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far), out = new Float32Array(16);
+      out[0] = f / aspect; out[5] = f; out[10] = (far + near) * nf; out[11] = -1; out[14] = (2 * far * near) * nf;
+      return out;
+    }
+    function mat4Ortho(left, right, bottom, top, near, far) {
+      const lr = 1 / (left - right), bt = 1 / (bottom - top), nf = 1 / (near - far), out = new Float32Array(16);
+      out[0] = -2 * lr; out[5] = -2 * bt; out[10] = 2 * nf;
+      out[12] = (left + right) * lr; out[13] = (top + bottom) * bt; out[14] = (far + near) * nf; out[15] = 1;
+      return out;
+    }
+    function mat4LookAt(eye, target, up) {
+      let zx = eye[0]-target[0], zy = eye[1]-target[1], zz = eye[2]-target[2];
+      let len = Math.hypot(zx, zy, zz) || 1; zx/=len; zy/=len; zz/=len;
+      let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+      len = Math.hypot(xx, xy, xz) || 1; xx/=len; xy/=len; xz/=len;
+      const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+      const out = new Float32Array(16);
+      out[0]=xx; out[1]=yx; out[2]=zx; out[4]=xy; out[5]=yy; out[6]=zy; out[8]=xz; out[9]=yz; out[10]=zz;
+      out[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]); out[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]); out[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]); out[15]=1;
+      return out;
+    }
+    function mat4Mul(a, b) {
+      const out = new Float32Array(16);
+      for (let i=0;i<4;i++) for (let j=0;j<4;j++) out[j*4+i] = a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3];
+      return out;
+    }
+    function mat4Invert(a) {
+      const out = new Float32Array(16);
+      const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+            a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10,b03=a01*a12-a02*a11,
+            b04=a01*a13-a03*a11,b05=a02*a13-a03*a12,b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,
+            b08=a20*a33-a23*a30,b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+      let det = b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+      if (!det) return mat4Identity(); det = 1.0/det;
+      out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+      out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+      out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+      out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+      out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+      out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+      out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+      out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+      return out;
+    }
+    function mat4TRS(tx, ty, tz, sx, sy, sz) {
+      const m = new Float32Array(16);
+      m[0]=sx; m[5]=sy; m[10]=sz; m[15]=1; m[12]=tx; m[13]=ty; m[14]=tz; return m;
+    }
+    function transformVec4(m, v) {
+      return [
+        m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12]*v[3], m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13]*v[3],
+        m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]*v[3], m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]*v[3],
+      ];
+    }
+
+    // =========================================================================
+    // 2. WEBGL2 CONTEXT & SHADERS
+    // =========================================================================
+    const canvas = document.getElementById('glCanvas');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('Shader:', gl.getShaderInfoLog(s));
+      return s;
+    }
+    function createProgram(vs, fs) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('Link:', gl.getProgramInfoLog(p));
+      return p;
+    }
+
+    const MESH_VS = `#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aNorm;
+      layout(location=2) in vec2 aUv;
+      uniform mat4 uViewProj;
+      uniform mat4 uModel;
+      uniform vec2 uUvScale;
+      out vec3 vWorldPos;
+      out vec3 vNorm;
+      out vec2 vUv;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNorm = normalize(mat3(uModel) * aNorm);
+        vUv = aUv * uUvScale;
+        gl_Position = uViewProj * wp;
+      }
+    `;
+    const MESH_FS = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNorm;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform vec4 uTint;
+      uniform float uEmissive;
+      uniform float uBlueprint;
+      uniform vec3 uCamPos;
+      uniform vec3 uFogColor;
+      uniform vec3 uLightPos[10];
+      uniform vec3 uLightCol[10];
+      uniform float uLightRad[10];
+      uniform int uLightCount;
+      out vec4 outColor;
+      void main() {
+        vec4 tex = texture(uTex, vUv);
+        if (tex.a < 0.08) discard;
+        vec3 base = tex.rgb * uTint.rgb;
+        vec3 N = normalize(vNorm);
+
+        vec3 sunDir = normalize(vec3(0.45, 0.85, 0.35));
+        float ndl = max(dot(N, sunDir), 0.0);
+        vec3 hemi = mix(vec3(0.14, 0.17, 0.26), vec3(0.34, 0.38, 0.54), N.y * 0.5 + 0.5);
+        vec3 light = hemi + vec3(0.55, 0.53, 0.62) * ndl;
+
+        for (int i = 0; i < 10; i++) {
+          if (i >= uLightCount) break;
+          vec3 L = uLightPos[i] - vWorldPos;
+          float d = length(L);
+          float r = uLightRad[i];
+          if (d < r) {
+            float att = 1.0 - (d / r);
+            float diff = max(dot(N, normalize(L)), 0.24);
+            light += uLightCol[i] * (att * att) * diff * 1.4;
+          }
+        }
+
+        vec3 col = base * (light + vec3(uEmissive));
+        if (uBlueprint > 0.5) {
+          vec2 e = abs(fract(vUv) - 0.5);
+          float border = smoothstep(0.42, 0.49, max(e.x, e.y));
+          col = mix(col * 0.55 + vec3(0.06, 0.14, 0.28), vec3(0.45, 0.84, 1.0), border);
+        } else {
+          float camDist = length(vWorldPos - uCamPos);
+          float fog = smoothstep(20.0, 46.0, camDist);
+          col = mix(col, uFogColor, fog * 0.62);
+          col = col / (col + vec3(0.85)) * 1.62;
+        }
+        outColor = vec4(col, tex.a * uTint.a);
+      }
+    `;
+
+    const SPRITE_VS = `#version 300 es
+      layout(location=0) in vec2 aQuad;
+      layout(location=1) in vec2 aUv;
+      uniform mat4 uViewProj;
+      uniform vec3 uPos;
+      uniform vec2 uSize;
+      uniform vec3 uRight;
+      uniform vec3 uUp;
+      uniform float uFlipX;
+      out vec2 vUv;
+      out vec3 vWorldPos;
+      void main() {
+        vec3 wp = uPos + uRight * (aQuad.x * uSize.x) + uUp * (aQuad.y * uSize.y);
+        vWorldPos = wp;
+        vUv = vec2(uFlipX > 0.5 ? (1.0 - aUv.x) : aUv.x, aUv.y);
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }
+    `;
+    const SPRITE_FS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      in vec3 vWorldPos;
+      uniform sampler2D uTex;
+      uniform vec4 uTint;
+      uniform float uFlash;
+      uniform float uLit;
+      uniform vec3 uLightPos[10];
+      uniform vec3 uLightCol[10];
+      uniform float uLightRad[10];
+      uniform int uLightCount;
+      out vec4 outColor;
+      void main() {
+        vec4 tex = texture(uTex, vUv);
+        if (tex.a < 0.08) discard;
+        vec3 col = tex.rgb * uTint.rgb;
+        if (uLit > 0.5) {
+          vec3 light = vec3(0.68, 0.70, 0.82);
+          for (int i = 0; i < 10; i++) {
+            if (i >= uLightCount) break;
+            float d = length(uLightPos[i] - vWorldPos);
+            float r = uLightRad[i];
+            if (d < r) {
+              float att = 1.0 - (d / r);
+              light += uLightCol[i] * (att * att) * 1.05;
+            }
+          }
+          col *= light;
+        }
+        col = mix(col, vec3(1.0, 0.98, 0.95), uFlash);
+        outColor = vec4(col, tex.a * uTint.a);
+      }
+    `;
+
+    const meshProg = createProgram(MESH_VS, MESH_FS);
+    const spriteProg = createProgram(SPRITE_VS, SPRITE_FS);
+
+    function createCubeVAO() {
+      const v = new Float32Array([
+        -0.5,0.5,-0.5, 0,1,0, 0,0,  -0.5,0.5,0.5, 0,1,0, 0,1,  0.5,0.5,0.5, 0,1,0, 1,1,
+        -0.5,0.5,-0.5, 0,1,0, 0,0,   0.5,0.5,0.5, 0,1,0, 1,1,  0.5,0.5,-0.5, 0,1,0, 1,0,
+        -0.5,-0.5,0.5, 0,-1,0, 0,0, -0.5,-0.5,-0.5, 0,-1,0, 0,1, 0.5,-0.5,-0.5, 0,-1,0, 1,1,
+        -0.5,-0.5,0.5, 0,-1,0, 0,0,  0.5,-0.5,-0.5, 0,-1,0, 1,1, 0.5,-0.5,0.5, 0,-1,0, 1,0,
+        -0.5,-0.5,0.5, 0,0,1, 0,1,   0.5,-0.5,0.5, 0,0,1, 1,1,  0.5,0.5,0.5, 0,0,1, 1,0,
+        -0.5,-0.5,0.5, 0,0,1, 0,1,   0.5,0.5,0.5, 0,0,1, 1,0,  -0.5,0.5,0.5, 0,0,1, 0,0,
+         0.5,-0.5,-0.5, 0,0,-1, 0,1, -0.5,-0.5,-0.5, 0,0,-1, 1,1, -0.5,0.5,-0.5, 0,0,-1, 1,0,
+         0.5,-0.5,-0.5, 0,0,-1, 0,1, -0.5,0.5,-0.5, 0,0,-1, 1,0,  0.5,0.5,-0.5, 0,0,-1, 0,0,
+         0.5,-0.5,0.5, 1,0,0, 0,1,   0.5,-0.5,-0.5, 1,0,0, 1,1,  0.5,0.5,-0.5, 1,0,0, 1,0,
+         0.5,-0.5,0.5, 1,0,0, 0,1,   0.5,0.5,-0.5, 1,0,0, 1,0,   0.5,0.5,0.5, 1,0,0, 0,0,
+        -0.5,-0.5,-0.5, -1,0,0, 0,1, -0.5,-0.5,0.5, -1,0,0, 1,1, -0.5,0.5,0.5, -1,0,0, 1,0,
+        -0.5,-0.5,-0.5, -1,0,0, 0,1, -0.5,0.5,0.5, -1,0,0, 1,0,  -0.5,0.5,-0.5, -1,0,0, 0,0,
+      ]);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+      gl.bindVertexArray(null);
+      return { vao, count: 36 };
+    }
+    function createQuadVAO() {
+      const v = new Float32Array([-0.5,-0.5,0,1, 0.5,-0.5,1,1, 0.5,0.5,1,0, -0.5,-0.5,0,1, 0.5,0.5,1,0, -0.5,0.5,0,0]);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      gl.bindVertexArray(null);
+      return { vao, count: 6 };
+    }
+    const cubeGeo = createCubeVAO();
+    const quadGeo = createQuadVAO();
+
+    // =========================================================================
+    // 3. PIXEL ART TEXTURES
+    // =========================================================================
+    function makePixelTex(w, h, fn, repeat = false) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; fn(ctx, w, h);
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      return t;
+    }
+
+    const TEX = {
+      grass: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#2e543e'; ctx.fillRect(0, 0, 16, 16);
+        [[2,3,'#3e7052'],[7,2,'#4c8861'],[12,5,'#3e7052'],[4,10,'#4c8861'],[10,12,'#3e7052'],[8,8,'#5ea171']].forEach(([x,y,c])=>{ctx.fillStyle=c;ctx.fillRect(x,y,2,2);});
+        ctx.fillStyle = '#6c4d35'; ctx.fillRect(0, 12, 16, 4);
+      }, true),
+      dirt: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#6b4c35'; ctx.fillRect(0, 0, 16, 16);
+        [[2,2,'#7c5a40'],[9,4,'#593e2b'],[4,9,'#593e2b'],[11,11,'#7c5a40'],[7,13,'#85644a']].forEach(([x,y,c])=>{ctx.fillStyle=c;ctx.fillRect(x,y,3,2);});
+      }, true),
+      stone: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#3b4557'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#556378'; ctx.fillRect(1,1,6,6); ctx.fillRect(9,1,6,6); ctx.fillRect(4,9,7,6); ctx.fillRect(0,9,3,6); ctx.fillRect(12,9,4,6);
+        ctx.fillStyle = '#6f7f96'; ctx.fillRect(1,1,6,1); ctx.fillRect(9,1,6,1);
+      }, true),
+      wood: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#6e472b'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#855836'; ctx.fillRect(0,1,16,3); ctx.fillRect(0,6,16,3); ctx.fillRect(0,11,16,4);
+        ctx.fillStyle = '#4d301c'; ctx.fillRect(0,4,16,1); ctx.fillRect(0,10,16,1);
+      }, true),
+      platform: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#8a5d3b'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#a8754b'; ctx.fillRect(1, 2, 14, 4); ctx.fillRect(1, 10, 14, 4);
+        ctx.fillStyle = '#472c18'; ctx.fillRect(0, 7, 16, 2); ctx.fillRect(4, 0, 2, 16); ctx.fillRect(11, 0, 2, 16);
+      }, true),
+      glass: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = 'rgba(186,230,253,0.32)'; ctx.fillRect(0, 0, 16, 16);
+        ctx.strokeStyle = 'rgba(224,242,254,0.88)'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, 14, 14);
+        ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fillRect(3, 3, 2, 2); ctx.fillRect(5, 5, 2, 2); ctx.fillRect(10, 10, 2, 2);
+      }, true),
+      crystal: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(2, 2, 6, 12);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(10, 0, 6, 16);
+      }, true),
+      mirror: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(2, 2, 12, 12);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(3, 3, 3, 10);
+      }, true),
+      prism: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(0, 0, 6, 16);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(6, 0, 5, 16);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(11, 0, 5, 16);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(1, 1, 14, 14);
+      }, true),
+      beacon: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(2, 2, 12, 12);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(5, 5, 6, 6);
+      }, true),
+      gridTile: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, 0, 16, 16);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, 15, 15);
+      }),
+      hero: makePixelTex(24, 24, (ctx) => {
+        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(8, 2, 8, 5); ctx.fillRect(7, 5, 10, 2);
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(9, 6, 6, 4); ctx.fillStyle = '#0f172a'; ctx.fillRect(13, 7, 1, 2);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(8, 10, 8, 2); ctx.fillRect(4, 11, 5, 2); ctx.fillRect(2, 12, 3, 2);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(7, 12, 10, 7); ctx.fillStyle = '#60a5fa'; ctx.fillRect(8, 12, 3, 6);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(8, 15, 8, 1);
+        ctx.fillStyle = '#334155'; ctx.fillRect(8, 19, 3, 4); ctx.fillRect(13, 19, 3, 4);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(17, 10, 2, 7);
+      }),
+      golem: makePixelTex(24, 24, (ctx) => {
+        ctx.fillStyle = '#475569'; ctx.fillRect(5, 4, 14, 13); ctx.fillStyle = '#64748b'; ctx.fillRect(6, 5, 12, 4);
+        ctx.fillStyle = '#334155'; ctx.fillRect(2, 7, 4, 11); ctx.fillRect(18, 7, 4, 11);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(9, 8, 6, 3); ctx.fillStyle = '#1e293b'; ctx.fillRect(6, 17, 4, 6); ctx.fillRect(14, 17, 4, 6);
+      }),
+      glow: makePixelTex(32, 32, (ctx) => {
+        const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.38, 'rgba(255,255,255,0.65)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32);
+      }),
+      slash: makePixelTex(32, 32, (ctx) => {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(16, 16, 11, -1.15, 1.15); ctx.stroke();
+      }),
+      ring: makePixelTex(32, 32, (ctx) => {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI * 2); ctx.fill();
+      }),
+    };
+
+    // =========================================================================
+    // 4. LIGHT x COLOR CONSTANTS & 3D ATOMIC VOXEL WORLD (16 x 9 x 16)
+    // =========================================================================
+    const VW = 16, VH = 9, VD = 16;
+    const HALF_X = VW / 2, HALF_Z = VD / 2;
+
+    const BLK = {
+      AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, WOOD: 4, PLATFORM: 5,
+      GLASS: 6, CRYSTAL: 7, MIRROR: 8, PRISM: 9, BEACON: 10, TORCH: 11
+    };
+    const BLK_NAMES = ['空气','草方块','泥土块','石砖块','原木块','单向平台','透光玻璃','魔晶光源','反射镜','分光棱镜','色频信标','火把'];
+    const DIR_LIST = [
+      { name: '北↑', dx: 0, dz: -1 },
+      { name: '东→', dx: 1, dz: 0 },
+      { name: '南↓', dx: 0, dz: 1 },
+      { name: '西←', dx: -1, dz: 0 },
+    ];
+    const SHAPE_NAMES = ['完整块', '半砖', '立柱'];
+    const COLOR_META = {
+      0: { name: '任意色', rgb: [0.95, 0.95, 0.98] },
+      1: { name: '炽焰红', rgb: [1.0, 0.28, 0.28] },
+      2: { name: '生命绿', rgb: [0.22, 0.92, 0.42] },
+      4: { name: '霜寒蓝', rgb: [0.22, 0.72, 1.0] },
+      3: { name: '琥珀黄(红+绿)', rgb: [1.0, 0.85, 0.22] },
+      6: { name: '翡翠青(绿+蓝)', rgb: [0.18, 0.94, 0.82] },
+      5: { name: '奥术紫(红+蓝)', rgb: [0.82, 0.32, 1.0] },
+      7: { name: '复合白光', rgb: [0.98, 0.99, 1.0] },
+    };
+    const FILTER_CYCLE = [1, 2, 4, 5, 3, 6, 0];
+
+    function maskToRgb(mask) { return (COLOR_META[mask] || COLOR_META[7]).rgb; }
+
+    function splitMaskPower(mask, total) {
+      const cnt = ((mask & 1) ? 1 : 0) + ((mask & 2) ? 1 : 0) + ((mask & 4) ? 1 : 0);
+      if (!cnt || total <= 0) return { r: 0, g: 0, b: 0 };
+      const s = Math.floor(total / cnt);
+      return { r: (mask & 1) ? s : 0, g: (mask & 2) ? s : 0, b: (mask & 4) ? s : 0 };
+    }
+
+    function evalColorFilter(filter, rgb) {
+      if (filter === 0) return rgb.r + rgb.g + rgb.b;
+      if (filter === 1) return rgb.r;
+      if (filter === 2) return rgb.g;
+      if (filter === 4) return rgb.b;
+      if (filter === 3) return (rgb.r > 0 && rgb.g > 0) ? Math.min(rgb.r, rgb.g) * 2 : 0;
+      if (filter === 6) return (rgb.g > 0 && rgb.b > 0) ? Math.min(rgb.g, rgb.b) * 2 : 0;
+      if (filter === 5) return (rgb.r > 0 && rgb.b > 0) ? Math.min(rgb.r, rgb.b) * 2 : 0;
+      if (filter === 7) return (rgb.r > 0 && rgb.g > 0 && rgb.b > 0) ? Math.min(rgb.r, rgb.g, rgb.b) * 3 : 0;
+      return 0;
+    }
+
+    // Flat SoA voxel arrays
+    const TOTAL = VW * VH * VD;
+    const vType = new Uint8Array(TOTAL);
+    const vMeta = new Uint8Array(TOTAL); // shape for primitives; (color<<2)|dir for crystal; slash for mirror; filter for beacon
+    const vFiber = new Uint8Array(TOTAL);
+    const vExposed = new Uint8Array(TOTAL);
+
+    // Optical solution buffers (Rebuilt cleanly only when world changes!)
+    const lightR = new Uint16Array(TOTAL);
+    const lightG = new Uint16Array(TOTAL);
+    const lightB = new Uint16Array(TOTAL);
+    const fiberR = new Uint16Array(TOTAL);
+    const fiberG = new Uint16Array(TOTAL);
+    const fiberB = new Uint16Array(TOTAL);
+    let beamSegments = []; // { x1,y,z1, x2,z2, colorMask, startPower, endPower }
+    let beaconEval = new Map(); // idx -> { filter, effPower, status: 0|1|2, rgb }
+
+    function vIdx(x, y, z) { return (y * VD + z) * VW + x; }
+    function inBounds(x, y, z) { return x >= 0 && x < VW && y >= 0 && y < VH && z >= 0 && z < VD; }
+    function getV(x, y, z) { return inBounds(x, y, z) ? vType[vIdx(x, y, z)] : BLK.AIR; }
+    function getM(x, y, z) { return inBounds(x, y, z) ? vMeta[vIdx(x, y, z)] : 0; }
+    function setV(x, y, z, t, m = 0) { if (!inBounds(x, y, z)) return; const i = vIdx(x, y, z); vType[i] = t; vMeta[i] = m; }
+    function setFiber(x, y, z, on) { if (!inBounds(x, y, z)) return; vFiber[vIdx(x, y, z)] = on ? 1 : 0; }
+
+    function isFullOpaque(t, m) {
+      return (t === BLK.GRASS || t === BLK.DIRT || t === BLK.STONE || t === BLK.WOOD) && m === 0;
+    }
+
+    function addLightCell(i, rgb) {
+      lightR[i] = Math.min(255, lightR[i] + rgb.r);
+      lightG[i] = Math.min(255, lightG[i] + rgb.g);
+      lightB[i] = Math.min(255, lightB[i] + rgb.b);
+    }
+
+    // =========================================================================
+    // 5. DETERMINISTIC LIGHT-COLOR + DECAY + GLASS + WDM FIBER SOLVER
+    // =========================================================================
+    function recomputeWorld() {
+      // 1. Surface visibility culling
+      for (let y = 0; y < VH; y++) for (let z = 0; z < VD; z++) for (let x = 0; x < VW; x++) {
+        const i = vIdx(x, y, z), t = vType[i];
+        if (t === BLK.AIR) { vExposed[i] = 0; continue; }
+        if (!isFullOpaque(t, vMeta[i])) { vExposed[i] = 1; continue; }
+        let exp = 0;
+        for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+          const nx=x+dx, ny=y+dy, nz=z+dz;
+          if (!inBounds(nx,ny,nz) || !isFullOpaque(vType[vIdx(nx,ny,nz)], vMeta[vIdx(nx,ny,nz)])) { exp = 1; break; }
+        }
+        vExposed[i] = exp;
+      }
+
+      // 2. Reset Light Field, Beams & Fiber Networks
+      lightR.fill(0); lightG.fill(0); lightB.fill(0);
+      fiberR.fill(0); fiberG.fill(0); fiberB.fill(0);
+      beamSegments = [];
+      beaconEval.clear();
+
+      // Build WDM Fiber connected components
+      const visitedNet = new Uint8Array(TOTAL);
+      const cellToNet = new Int32Array(TOTAL).fill(-1);
+      const networks = [];
+      for (let y = 0; y < VH; y++) for (let z = 0; z < VD; z++) for (let x = 0; x < VW; x++) {
+        const startI = vIdx(x, y, z);
+        if (!vFiber[startI] || visitedNet[startI]) continue;
+        const nid = networks.length;
+        const net = { cells: [], r: 0, g: 0, b: 0 };
+        const q = [[x, y, z]]; visitedNet[startI] = 1;
+        while (q.length) {
+          const [cx, cy, cz] = q.shift();
+          const ci = vIdx(cx, cy, cz);
+          cellToNet[ci] = nid; net.cells.push([cx, cy, cz, ci]);
+          for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+            const nx=cx+dx, ny=cy+dy, nz=cz+dz;
+            if (!inBounds(nx,ny,nz)) continue;
+            const ni = vIdx(nx,ny,nz);
+            if (vFiber[ni] && !visitedNet[ni]) { visitedNet[ni] = 1; q.push([nx,ny,nz]); }
+          }
+        }
+        networks.push(net);
+      }
+
+      function injectNet(nid, rgb) {
+        if (nid < 0) return;
+        const net = networks[nid];
+        net.r = Math.max(net.r, rgb.r);
+        net.g = Math.max(net.g, rgb.g);
+        net.b = Math.max(net.b, rgb.b);
+      }
+
+      // 3. Seed Radiant Crystal Auras (Stage 1) + Focused Open-Air Beams (Stage 2)
+      const rayQueue = [];
+      const visitedRay = new Map();
+
+      for (let y = 0; y < VH; y++) for (let z = 0; z < VD; z++) for (let x = 0; x < VW; x++) {
+        const i = vIdx(x, y, z);
+        if (vType[i] !== BLK.CRYSTAL) continue;
+        const meta = vMeta[i];
+        const colorMask = (meta >> 2) || 1;
+        const dir = meta & 3;
+        const initPower = 90;
+
+        // Stage 1: Radiant Crystal Ambient Aura (radius 3, linear falloff, zero cables needed!)
+        const auraMax = 48;
+        const rad = 3;
+        for (let dz = -rad; dz <= rad; dz++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            const dist = Math.abs(dx) + Math.abs(dz);
+            if (dist === 0 || dist > rad) continue;
+            const nx = x + dx, nz = z + dz;
+            if (!inBounds(nx, y, nz)) continue;
+            // Simple line-of-sight block check for immediate opaque wall
+            const fall = Math.round(((rad + 1 - dist) / rad) * auraMax);
+            addLightCell(vIdx(nx, y, nz), splitMaskPower(colorMask, fall));
+          }
+        }
+
+        // Feed co-located or adjacent embedded fiber networks directly (Stage 3)
+        const srcRgb = splitMaskPower(colorMask, 84);
+        if (cellToNet[i] >= 0) injectNet(cellToNet[i], srcRgb);
+        for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+          const nx=x+dx, ny=y+dy, nz=z+dz;
+          if (inBounds(nx,ny,nz) && cellToNet[vIdx(nx,ny,nz)] >= 0) injectNet(cellToNet[vIdx(nx,ny,nz)], srcRgb);
+        }
+
+        // Stage 2: Launch Open-Air Focused Beam!
+        rayQueue.push({ x, y, z, dir, mask: colorMask, power: initPower, depth: 0 });
+      }
+
+      // Propagate Open-Air Focused Beams with Air Decay (-8/cell) & Glass Low-Loss (-2/cell)!
+      while (rayQueue.length) {
+        const r = rayQueue.shift();
+        if (r.depth > 28 || r.power <= 4 || !r.mask) continue;
+        const rk = `${r.x},${r.y},${r.z},${r.dir},${r.mask}`;
+        if ((visitedRay.get(rk) || 0) >= r.power) continue;
+        visitedRay.set(rk, r.power);
+
+        const d = DIR_LIST[r.dir];
+        let cx = r.x, cz = r.z;
+        let curP = r.power;
+
+        while (true) {
+          const nx = cx + d.dx, nz = cz + d.dz;
+          if (!inBounds(nx, r.y, nz)) {
+            if (cx !== r.x || cz !== r.z) {
+              beamSegments.push({ x1: r.x, y: r.y, z1: r.z, x2: cx, z2: cz, mask: r.mask, p1: r.power, p2: curP });
+            }
+            break;
+          }
+          const ni = vIdx(nx, r.y, nz);
+          const bt = vType[ni];
+
+          if (bt === BLK.AIR || bt === BLK.PLATFORM || bt === BLK.TORCH) {
+            curP = Math.max(0, curP - 8); // Air attenuation: -8 per block!
+            addLightCell(ni, splitMaskPower(r.mask, curP));
+            if (curP <= 4) {
+              beamSegments.push({ x1: r.x, y: r.y, z1: r.z, x2: nx, z2: nz, mask: r.mask, p1: r.power, p2: curP });
+              break;
+            }
+            cx = nx; cz = nz;
+            continue;
+          }
+          if (bt === BLK.GLASS) {
+            curP = Math.max(0, curP - 2); // Glass transparency: ultra-low -2 decay!
+            addLightCell(ni, splitMaskPower(r.mask, curP));
+            if (curP <= 4) {
+              beamSegments.push({ x1: r.x, y: r.y, z1: r.z, x2: nx, z2: nz, mask: r.mask, p1: r.power, p2: curP });
+              break;
+            }
+            cx = nx; cz = nz;
+            continue;
+          }
+
+          // Hit interactive optical block or solid wall
+          beamSegments.push({ x1: r.x, y: r.y, z1: r.z, x2: nx, z2: nz, mask: r.mask, p1: r.power, p2: curP });
+          addLightCell(ni, splitMaskPower(r.mask, curP));
+
+          if (bt === BLK.MIRROR) {
+            const slash = vMeta[ni] === 0;
+            const nd = slash ? [1, 0, 3, 2][r.dir] : [3, 2, 1, 0][r.dir];
+            rayQueue.push({ x: nx, y: r.y, z: nz, dir: nd, mask: r.mask, power: Math.max(0, curP - 2), depth: r.depth + 1 });
+          } else if (bt === BLK.PRISM) {
+            if (r.mask === 7) {
+              // Purifies White light into 3 distinct pure R/G/B beams (boosted slightly by prism focus!)
+              const sp = Math.max(24, Math.round(curP * 0.65));
+              rayQueue.push({ x: nx, y: r.y, z: nz, dir: r.dir, mask: 1, power: sp, depth: r.depth + 1 });
+              rayQueue.push({ x: nx, y: r.y, z: nz, dir: (r.dir + 3) % 4, mask: 2, power: sp, depth: r.depth + 1 });
+              rayQueue.push({ x: nx, y: r.y, z: nz, dir: (r.dir + 1) % 4, mask: 4, power: sp, depth: r.depth + 1 });
+            } else {
+              rayQueue.push({ x: nx, y: r.y, z: nz, dir: r.dir, mask: r.mask, power: curP, depth: r.depth + 1 });
+            }
+          } else if (cellToNet[ni] >= 0) {
+            injectNet(cellToNet[ni], splitMaskPower(r.mask, curP));
+          }
+          break;
+        }
+      }
+
+      // 4. Flush WDM Fiber Networks to all adjacent/stacked Beacons!
+      for (const net of networks) {
+        if (!net.r && !net.g && !net.b) continue;
+        const rgb = { r: net.r, g: net.g, b: net.b };
+        for (const [cx, cy, cz, ci] of net.cells) {
+          fiberR[ci] = net.r; fiberG[ci] = net.g; fiberB[ci] = net.b;
+          if (vType[ci] === BLK.BEACON) addLightCell(ci, rgb);
+          for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+            const nx=cx+dx, ny=cy+dy, nz=cz+dz;
+            if (inBounds(nx,ny,nz)) {
+              const ni = vIdx(nx,ny,nz);
+              if (vType[ni] === BLK.BEACON) addLightCell(ni, rgb);
+            }
+          }
+        }
+      }
+
+      // 5. Evaluate every Color-Tuned Beacon (Unpowered <20 / Running 20..59 / Overclocked 60+)
+      let runningCnt = 0, overCnt = 0;
+      for (let y = 0; y < VH; y++) for (let z = 0; z < VD; z++) for (let x = 0; x < VW; x++) {
+        const i = vIdx(x, y, z);
+        if (vType[i] !== BLK.BEACON) continue;
+        const filter = vMeta[i];
+        const rgb = { r: lightR[i], g: lightG[i], b: lightB[i] };
+        const eff = evalColorFilter(filter, rgb);
+        const status = eff >= 60 ? 2 : (eff >= 20 ? 1 : 0);
+        if (status === 2) overCnt++; else if (status === 1) runningCnt++;
+        beaconEval.set(i, { filter, eff, status, rgb, x, y, z });
+      }
+
+      document.getElementById('opticSummary').textContent =
+        `明线光束: ${beamSegments.length} · 运转信标: ${runningCnt} · ⚡超频: ${overCnt}`;
+    }
+
+    // =========================================================================
+    // 6. STARTER SHOWCASE WORLD (Illustrates ALL 4 Core Mechanics Immediately!)
+    // =========================================================================
+    function buildStarterWorld() {
+      vType.fill(0); vMeta.fill(0); vFiber.fill(0);
+      for (let z = 0; z < VD; z++) for (let x = 0; x < VW; x++) {
+        setV(x, 0, z, BLK.DIRT);
+        const inPlaza = x >= 4 && x <= 13 && z >= 4 && z <= 13;
+        setV(x, 1, z, inPlaza ? BLK.STONE : BLK.GRASS);
+      }
+
+      // === A. Editable 2-Story Sanctuary Cabin (NW: x=2..5, z=2..5) — Great for Auto-Cutaway & Blueprint Copy-Paste! ===
+      for (let z = 2; z <= 5; z++) for (let x = 2; x <= 5; x++) {
+        setV(x, 1, z, BLK.WOOD);
+        const edge = x === 2 || x === 5 || z === 2 || z === 5;
+        if (edge) {
+          const door = (x === 4 && z === 5);
+          const win = (x === 5 && z === 3);
+          if (!door) setV(x, 2, z, win ? BLK.GLASS : BLK.STONE);
+          if (!door) setV(x, 3, z, BLK.WOOD);
+        }
+        setV(x, 4, z, BLK.WOOD, 1); // Roof half-slab
+      }
+      setV(3, 2, 3, BLK.TORCH);
+
+      // === B. Open-Air Beam + Glass Window + Prism Splitting Showcase (North-East, Y=2) ===
+      // White Crystal at (7,2,5) shoots East through Glass wall at (9,2,5) -> hits Prism at (11,2,5)
+      // Prism splits Pure Red (East -> Red Beacon at 13,2,5), Pure Green (North -> 11,2,3), Pure Blue (South -> Mirror at 11,2,7)!
+      setV(7, 2, 5, BLK.CRYSTAL, (7 << 2) | 1); // White, East
+      setV(9, 2, 4, BLK.STONE); setV(9, 2, 5, BLK.GLASS); setV(9, 2, 6, BLK.STONE); // Glass window wall!
+      setV(11, 2, 5, BLK.PRISM);
+      setV(13, 2, 5, BLK.BEACON, 1); // Red-tuned Beacon!
+      setV(11, 2, 3, BLK.BEACON, 2); // Green-tuned Beacon!
+      setV(11, 2, 7, BLK.MIRROR, 1); // `\` mirror turns South Blue beam East -> (13,2,7)!
+      setV(13, 2, 7, BLK.BEACON, 4); // Blue-tuned Beacon!
+
+      // === C. Additive Color Mixing (Red + Blue = Purple Overclock!) & Radiant Aura Showcase (South-East, Y=2) ===
+      setV(8, 2, 10, BLK.CRYSTAL, (1 << 2) | 1); // Pure Red shoots East -> (10,2,10)
+      setV(10, 2, 12, BLK.CRYSTAL, (4 << 2) | 0); // Pure Blue shoots North -> (10,2,10)
+      setV(10, 2, 10, BLK.BEACON, 5); // Purple-tuned Beacon (R+B=Purple -> OVERCLOCKED!)
+
+      // Radiant Green Crystal directly drives adjacent Green Beacon with ZERO wiring!
+      setV(13, 2, 11, BLK.CRYSTAL, (2 << 2) | 2); // Green Crystal
+      setV(13, 2, 10, BLK.BEACON, 2); // Receives Green Radiant Aura directly!
+
+      // === D. Embedded Late-Game Floor Fiber Showcase (South-West, Y=1 inside stone floor) ===
+      setV(4, 2, 9, BLK.CRYSTAL, (4 << 2) | 3); // Blue Crystal
+      setFiber(4, 1, 9, true);
+      for (let z = 9; z <= 12; z++) setFiber(4, 1, z, true);
+      for (let x = 4; x <= 6; x++) setFiber(x, 1, 12, true);
+      setV(6, 2, 12, BLK.BEACON, 4); // Powered invisibly through solid stone floor!
+
+      // Terraria One-Way Platforms
+      for (let x = 6; x <= 8; x++) { setV(x, 3, 2, BLK.PLATFORM); setV(x, 4, 3, BLK.PLATFORM); }
+      setV(7, 2, 12, BLK.TORCH);
+
+      recomputeWorld();
+    }
+    buildStarterWorld();
+
+    // =========================================================================
+    // 7. STATE: BUILD, 3-IN-1 ORTHO BLUEPRINT, COPY-PASTE & COMBAT
+    // =========================================================================
+    const keys = {};
+    let isBuildMode = true;
+    let isBlueprintMode = false;
+    let bpTab = 0; // 0=Light Heatmap, 1=Drag Conduit, 2=Copy/Paste Ghost
+    let bpSliceY = 2;
+    let isOrtho = false;
+    let camLocked = false;
+    let selectedBlock = BLK.CRYSTAL;
+    let selectedColor = 1; // Red
+    let selectedDir = 1; // East
+    let selectedShape = 0; // Full
+
+    // Blueprint Copy-Paste state
+    let bpCopySubMode = 'copy'; // 'copy' | 'paste'
+    let dragStartCell = null;
+    let dragCurCell = null;
+    let isDraggingBlueprint = false;
+    let dragIsRight = false;
+    let ghostRotation = 0; // 0..3 (90 deg steps)
+    // Default sample blueprint (a mini watchtower!) so Paste works immediately too!
+    let savedBlueprint = {
+      w: 3, h: 3, d: 3,
+      blocks: [
+        { x:0,y:0,z:0, t:BLK.STONE, m:0, f:0 }, { x:2,y:0,z:0, t:BLK.STONE, m:0, f:0 },
+        { x:0,y:0,z:2, t:BLK.STONE, m:0, f:0 }, { x:2,y:0,z:2, t:BLK.STONE, m:0, f:0 },
+        { x:0,y:1,z:0, t:BLK.WOOD, m:2, f:0 },  { x:2,y:1,z:0, t:BLK.WOOD, m:2, f:0 },
+        { x:0,y:1,z:2, t:BLK.WOOD, m:2, f:0 },  { x:2,y:1,z:2, t:BLK.WOOD, m:2, f:0 },
+        { x:0,y:2,z:0, t:BLK.WOOD, m:1, f:0 },  { x:1,y:2,z:0, t:BLK.WOOD, m:1, f:0 }, { x:2,y:2,z:0, t:BLK.WOOD, m:1, f:0 },
+        { x:0,y:2,z:1, t:BLK.WOOD, m:1, f:0 },  { x:1,y:2,z:1, t:BLK.GLASS, m:0, f:0 }, { x:2,y:2,z:1, t:BLK.WOOD, m:1, f:0 },
+        { x:0,y:2,z:2, t:BLK.WOOD, m:1, f:0 },  { x:1,y:2,z:2, t:BLK.WOOD, m:1, f:0 }, { x:2,y:2,z:2, t:BLK.WOOD, m:1, f:0 },
+        { x:1,y:0,z:1, t:BLK.TORCH, m:0, f:0 },
+      ]
+    };
+
+    let mouseNdc = { x: 0, y: 0 };
+    let mouseDownLeft = false;
+    let rayPick = { hit: null, place: null, sliceCell: null };
+    let aimWorld = { x: 0, y: 2, z: 0 };
+
+    const cam = {
+      yaw: 0.35, targetYaw: 0.35,
+      pitch: 0.62, dist: 15.0, orthoHalf: 8.5,
+      x: 1.0, y: 2.2, z: 0.5, shake: 0,
+      viewProj: mat4Identity(), invViewProj: mat4Identity(),
+      eye: [0, 10, 14], right: [1, 0, 0], up: [0, 1, 0],
+    };
+
+    const player = {
+      x: 0.5, y: 2.0, z: 2.5, vx: 0, vy: 0, vz: 0, facingRight: true,
+      hp: 120, maxHp: 120, stamina: 100, maxStamina: 100, weapon: 0,
+      comboStep: 0, comboReset: 0, attackCd: 0, attackAnim: 0, skillCd: 0,
+      dashTimer: 0, dashDirX: 0, dashDirZ: -1, iFrames: 0, coyote: 0, grounded: true,
+      plunge: false, dropThrough: 0, bufAtk: 0, bufDash: 0,
+      buffTimer: 0, buffColor: 1, buffName: '', hitFlash: 0, inRoofedSpace: false,
+    };
+
+    let hitstop = 0, slowMo = 0;
+    let enemies = [], projectiles = [], particles = [], afterimages = [], slashes = [], runeZones = [];
+    function spawnEnemies() {
+      enemies = [{ x: -1.5, y: 2.0, z: 1.5, vx: 0, vz: 0, hp: 200, maxHp: 200, kind: 'golem', r: 0.65, timer: 1.6, telegraph: 0, hitFlash: 0, facingRight: true }];
+    }
+    spawnEnemies();
+
+    function spawnCallout(text, color = '#fde047') {
+      const el = document.createElement('div');
+      el.className = 'callout-pop absolute left-1/2 top-1/3 text-base sm:text-lg font-extrabold tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]';
+      el.style.color = color; el.textContent = text;
+      document.getElementById('calloutLayer').appendChild(el);
+      setTimeout(() => el.remove(), 950);
+    }
+    function spawnParticles(x, y, z, col, count = 10, spd = 4.0) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random()*Math.PI*2, s = (0.3+Math.random()*0.7)*spd;
+        particles.push({ x, y, z, vx: Math.cos(a)*s, vy: 1.2+Math.random()*3.0, vz: Math.sin(a)*s, col, life: 0.35+Math.random()*0.3, maxLife: 0.65, size: 0.16+Math.random()*0.1 });
+      }
+    }
+
+    // =========================================================================
+    // 8. VOXEL PHYSICS & ZOMBOID AUTO-CUTAWAY
+    // =========================================================================
+    function cellTopHeight(gx, gy, gz, prevFootY, allowPlat) {
+      const t = getV(gx, gy, gz);
+      if (t === BLK.AIR || t === BLK.TORCH) return -1;
+      if (t === BLK.PLATFORM) {
+        if (!allowPlat) return -1;
+        return (prevFootY >= gy + 0.07) ? gy + 0.25 : -1;
+      }
+      const m = getM(gx, gy, gz);
+      const isSlab = (t === BLK.DIRT || t === BLK.STONE || t === BLK.WOOD) && m === 1;
+      return gy + (isSlab ? 0.5 : 1.0);
+    }
+    function getSupportHeight(wx, wz, footY, allowPlat) {
+      let best = 0.0;
+      for (const [ox, oz] of [[0,0],[0.24,0],[-0.24,0],[0,0.24],[0,-0.24]]) {
+        const gx = Math.floor(wx + ox + HALF_X), gz = Math.floor(wz + oz + HALF_Z);
+        if (gx < 0 || gx >= VW || gz < 0 || gz >= VD) continue;
+        for (let gy = Math.min(VH-1, Math.floor(footY + 0.52)); gy >= 0; gy--) {
+          const top = cellTopHeight(gx, gy, gz, footY, allowPlat);
+          if (top >= 0 && top <= footY + 0.55) { if (top > best) best = top; break; }
+        }
+      }
+      return best;
+    }
+    function isBlockedHoriz(wx, wy, wz) {
+      for (const [ox, oz] of [[0.25,0.25],[-0.25,0.25],[0.25,-0.25],[-0.25,-0.25]]) {
+        const gx = Math.floor(wx + ox + HALF_X), gz = Math.floor(wz + oz + HALF_Z);
+        if (gx < 0 || gx >= VW || gz < 0 || gz >= VD) return true;
+        for (const ho of [0.56, 1.2]) {
+          const gy = Math.floor(wy + ho);
+          if (gy < 0 || gy >= VH) continue;
+          const t = getV(gx, gy, gz);
+          if (t !== BLK.AIR && t !== BLK.PLATFORM && t !== BLK.TORCH) {
+            const isSlab = (t === BLK.DIRT || t === BLK.STONE || t === BLK.WOOD) && getM(gx, gy, gz) === 1;
+            if (gy + (isSlab ? 0.5 : 1.0) > wy + 0.55) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function isBlockCutaway(gx, gy, gz) {
+      if (isBlueprintMode) return gy > bpSliceY; // CT Single-Layer Cutaway! Everything above bpSliceY vanishes!
+      if (isOrtho) return false;
+      const wx = gx - HALF_X + 0.5, wy = gy + 0.5, wz = gz - HALF_Z + 0.5;
+      if (player.inRoofedSpace && gy >= Math.floor(player.y) + 2 && Math.hypot(wx - player.x, wz - player.z) < 4.0) return true;
+      if (gy >= Math.floor(player.y) + 1) {
+        const vx = player.x - cam.eye[0], vy = (player.y + 0.8) - cam.eye[1], vz = player.z - cam.eye[2];
+        const l2 = vx*vx + vy*vy + vz*vz || 1;
+        const t = ((wx - cam.eye[0])*vx + (wy - cam.eye[1])*vy + (wz - cam.eye[2])*vz) / l2;
+        if (t > 0.15 && t < 0.96) {
+          const px = cam.eye[0]+vx*t, py = cam.eye[1]+vy*t, pz = cam.eye[2]+vz*t;
+          if (Math.hypot(wx-px, wy-py, wz-pz) < 1.3) return true;
+        }
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 9. RAYCAST: EXACT SLICE LOCK IN BLUEPRINT vs 6-FACE DDA IN FREE BUILD!
+    // =========================================================================
+    function updateRayPick() {
+      const pNear = transformVec4(cam.invViewProj, [mouseNdc.x, mouseNdc.y, -1, 1]);
+      const pFar  = transformVec4(cam.invViewProj, [mouseNdc.x, mouseNdc.y,  1, 1]);
+      const o = [pNear[0]/pNear[3], pNear[1]/pNear[3], pNear[2]/pNear[3]];
+      const f = [pFar[0]/pFar[3],   pFar[1]/pFar[3],   pFar[2]/pFar[3]];
+      const d = [f[0]-o[0], f[1]-o[1], f[2]-o[2]];
+      const len = Math.hypot(d[0], d[1], d[2]) || 1;
+      d[0]/=len; d[1]/=len; d[2]/=len;
+
+      // Combat aim plane
+      if (Math.abs(d[1]) > 0.001) {
+        const tAim = (player.y + 0.4 - o[1]) / d[1];
+        if (tAim > 0) {
+          aimWorld.x = Math.max(-7.5, Math.min(7.5, o[0] + d[0]*tAim));
+          aimWorld.y = player.y;
+          aimWorld.z = Math.max(-7.5, Math.min(7.5, o[2] + d[2]*tAim));
+        }
+      }
+
+      // === CT SINGLE-LAYER LOCKED PLANE PICKING (Blueprint Mode — 100% Zero Misclick!) ===
+      if (isBlueprintMode) {
+        rayPick.sliceCell = null;
+        if (Math.abs(d[1]) > 0.001) {
+          const tPl = (bpSliceY + 0.5 - o[1]) / d[1];
+          if (tPl > -30) {
+            const gx = Math.floor(o[0] + d[0]*tPl + HALF_X);
+            const gz = Math.floor(o[2] + d[2]*tPl + HALF_Z);
+            if (inBounds(gx, bpSliceY, gz)) {
+              rayPick.sliceCell = { x: gx, y: bpSliceY, z: gz };
+              rayPick.hit = rayPick.sliceCell;
+              rayPick.place = rayPick.sliceCell;
+            }
+          }
+        }
+        return;
+      }
+
+      // === FREE 3D 6-FACE VOXEL DDA (Normal Build Mode) ===
+      const gox = o[0] + HALF_X, goy = o[1], goz = o[2] + HALF_Z;
+      let tMin = 0.0, tMax = 60.0;
+      for (const [orig, dir, lim] of [[gox,d[0],VW],[goy,d[1],VH],[goz,d[2],VD]]) {
+        if (Math.abs(dir) < 1e-6) { if (orig < 0 || orig >= lim) { rayPick.hit=rayPick.place=null; return; } }
+        else {
+          let t1=(0-orig)/dir, t2=(lim-orig)/dir; if (t1>t2)[t1,t2]=[t2,t1];
+          tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+        }
+      }
+      if (tMin > tMax) { rayPick.hit=rayPick.place=null; return; }
+      const st = Math.max(0.01, tMin + 0.001);
+      let ix = Math.floor(gox+d[0]*st), iy = Math.floor(goy+d[1]*st), iz = Math.floor(goz+d[2]*st);
+      const sx = d[0]>=0?1:-1, sy = d[1]>=0?1:-1, sz = d[2]>=0?1:-1;
+      const tdx = Math.abs(d[0])<1e-6?1e9:Math.abs(1/d[0]), tdy = Math.abs(d[1])<1e-6?1e9:Math.abs(1/d[1]), tdz = Math.abs(d[2])<1e-6?1e9:Math.abs(1/d[2]);
+      let tmx = Math.abs(d[0])<1e-6?1e9:((sx>0?ix+1:ix)-(gox+d[0]*st))/d[0];
+      let tmy = Math.abs(d[1])<1e-6?1e9:((sy>0?iy+1:iy)-(goy+d[1]*st))/d[1];
+      let tmz = Math.abs(d[2])<1e-6?1e9:((sz>0?iz+1:iz)-(goz+d[2]*st))/d[2];
+      let nx=0, ny=1, nz=0;
+      for (let k=0; k<64; k++) {
+        if (inBounds(ix,iy,iz)) {
+          const t = getV(ix,iy,iz);
+          if (t !== BLK.AIR && !isBlockCutaway(ix,iy,iz)) {
+            rayPick.hit = { x:ix, y:iy, z:iz };
+            const px=ix+nx, py=iy+ny, pz=iz+nz;
+            rayPick.place = inBounds(px,py,pz) ? { x:px, y:py, z:pz } : null;
+            return;
+          }
+        }
+        if (tmx < tmy && tmx < tmz) { ix+=sx; tmx+=tdx; nx=-sx; ny=0; nz=0; }
+        else if (tmy < tmz) { iy+=sy; tmy+=tdy; nx=0; ny=-sy; nz=0; }
+        else { iz+=sz; tmz+=tdz; nx=0; ny=0; nz=-sz; }
+        if (ix<-1||ix>VW||iy<-1||iy>VH||iz<-1||iz>VD) break;
+      }
+      rayPick.hit = rayPick.place = null;
+    }
+
+    // =========================================================================
+    // 10. BLUEPRINT ACTIONS: HEATMAP TUNE, DRAG CONDUIT, BOX-COPY & GHOST PASTE
+    // =========================================================================
+    function rotateOffset(x, z, w, d, rot) {
+      if (rot === 0) return [x, z];
+      if (rot === 1) return [d - 1 - z, x];
+      if (rot === 2) return [w - 1 - x, d - 1 - z];
+      return [z, w - 1 - x];
+    }
+
+    function captureBlueprintBox(c1, c2) {
+      const minX = Math.min(c1.x, c2.x), maxX = Math.max(c1.x, c2.x);
+      const minZ = Math.min(c1.z, c2.z), maxZ = Math.max(c1.z, c2.z);
+      const maxY = Math.min(VH - 1, bpSliceY + 3);
+      const blocks = [];
+      for (let y = bpSliceY; y <= maxY; y++) {
+        for (let z = minZ; z <= maxZ; z++) {
+          for (let x = minX; x <= maxX; x++) {
+            const i = vIdx(x, y, z);
+            if (vType[i] !== BLK.AIR || vFiber[i]) {
+              blocks.push({ x: x - minX, y: y - bpSliceY, z: z - minZ, t: vType[i], m: vMeta[i], f: vFiber[i] });
+            }
+          }
+        }
+      }
+      if (!blocks.length) { spawnCallout('框选区域为空', '#94a3b8'); return; }
+      savedBlueprint = { w: maxX - minX + 1, h: maxY - bpSliceY + 1, d: maxZ - minZ + 1, blocks };
+      bpCopySubMode = 'paste';
+      syncUI();
+      document.getElementById('bpClipInfo').textContent = `已捕获 ${savedBlueprint.w}×${savedBlueprint.d}×${savedBlueprint.h} (${blocks.length}块) · 可点击粘贴!`;
+      spawnCallout(`📐 已捕获 3D 蓝图 (${blocks.length} 块)!`, '#38bdf8');
+    }
+
+    function stampGhostBlueprint(anchor) {
+      if (!savedBlueprint || !anchor) return;
+      const { w, d, blocks } = savedBlueprint;
+      for (const b of blocks) {
+        const [rx, rz] = rotateOffset(b.x, b.z, w, d, ghostRotation);
+        const tx = anchor.x + rx, ty = anchor.y + b.y, tz = anchor.z + rz;
+        if (!inBounds(tx, ty, tz) || ty === 0) continue;
+        let meta = b.m;
+        if (b.t === BLK.CRYSTAL) {
+          const col = meta >> 2;
+          const ndir = ((meta & 3) + ghostRotation) % 4;
+          meta = (col << 2) | ndir;
+        }
+        if (b.t !== BLK.AIR) setV(tx, ty, tz, b.t, meta);
+        if (b.f) setFiber(tx, ty, tz, true);
+      }
+      recomputeWorld();
+      spawnParticles(anchor.x - HALF_X + 1, anchor.y + 1, anchor.z - HALF_Z + 1, [0.35, 0.9, 1.0], 22, 5.0);
+      spawnCallout('✦ 蓝图虚影一键施工完成!', '#4ade80');
+    }
+
+    function handleNormalBuildClick(isRight) {
+      if (isRight) {
+        if (!rayPick.hit) return;
+        const { x, y, z } = rayPick.hit;
+        if (y === 0) { spawnCallout('底层基岩不可挖掘', '#94a3b8'); return; }
+        setV(x, y, z, BLK.AIR);
+        recomputeWorld();
+        spawnParticles(x - HALF_X + 0.5, y + 0.5, z - HALF_Z + 0.5, [0.8, 0.78, 0.72], 10, 3.5);
+        return;
+      }
+      // Left-click on an existing Beacon -> quick-cycle its Color Filter!
+      if (rayPick.hit && getV(rayPick.hit.x, rayPick.hit.y, rayPick.hit.z) === BLK.BEACON && selectedBlock === BLK.BEACON) {
+        const cur = getM(rayPick.hit.x, rayPick.hit.y, rayPick.hit.z);
+        const nxt = FILTER_CYCLE[(FILTER_CYCLE.indexOf(cur) + 1) % FILTER_CYCLE.length];
+        setV(rayPick.hit.x, rayPick.hit.y, rayPick.hit.z, BLK.BEACON, nxt);
+        recomputeWorld();
+        spawnCallout(`信标色频 → ${COLOR_META[nxt].name}`, '#fde047');
+        return;
+      }
+      if (!rayPick.place) return;
+      const { x, y, z } = rayPick.place;
+      let meta = selectedShape;
+      if (selectedBlock === BLK.CRYSTAL) {
+        const srcCol = [1, 2, 4, 7].includes(selectedColor) ? selectedColor : 7;
+        meta = (srcCol << 2) | selectedDir;
+      } else if (selectedBlock === BLK.MIRROR) {
+        meta = selectedDir % 2;
+      } else if (selectedBlock === BLK.BEACON) {
+        meta = selectedColor;
+      }
+      setV(x, y, z, selectedBlock, meta);
+      recomputeWorld();
+      spawnParticles(x - HALF_X + 0.5, y + 0.5, z - HALF_Z + 0.5, maskToRgb(selectedColor), 10, 3.2);
+    }
+
+    // =========================================================================
+    // 11. COMBAT & MAIN UPDATE LOOP
+    // =========================================================================
+    function getAimDir() { const dx=aimWorld.x-player.x, dz=aimWorld.z-player.z, d=Math.hypot(dx,dz)||1; return { dx:dx/d, dz:dz/d }; }
+    function damageEnemy(en, base, heavy=false) {
+      if (en.hp<=0) return;
+      const dmg = Math.round(base * (player.buffTimer>0 ? 1.45 : 1.0));
+      en.hp = Math.max(0, en.hp - dmg); en.hitFlash = 0.14;
+      hitstop = Math.max(hitstop, heavy ? 0.06 : 0.032);
+      cam.shake = Math.max(cam.shake, heavy ? 0.25 : 0.11);
+      spawnParticles(en.x, en.y+0.7, en.z, maskToRgb(player.buffTimer>0 ? player.buffColor : 3), heavy?14:8, 4.5);
+      if (en.hp <= 0) spawnCallout('✦ 击败遗迹石傀儡!', '#38bdf8');
+    }
+    function triggerPrimaryAttack() {
+      const { dx, dz } = getAimDir();
+      player.facingRight = (dx*cam.right[0]+dz*cam.right[2]) >= 0;
+      const col = player.buffTimer>0 ? maskToRgb(player.buffColor) : [0.55, 0.88, 1.0];
+      if (player.weapon === 0) {
+        player.comboStep = (player.comboStep % 3) + 1; player.comboReset = 0.85;
+        const fin = player.comboStep === 3; player.attackCd = fin ? 0.3 : 0.18; player.attackAnim = 0.15;
+        player.vx += dx*(fin?8:4); player.vz += dz*(fin?8:4);
+        slashes.push({ x:player.x+dx*1.0, y:player.y+0.55, z:player.z+dz*1.0, angle:Math.atan2(dz,dx), size:fin?2.5:1.85, col, life:0.15, maxLife:0.15 });
+        enemies.forEach(en => { if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<2.5+en.r) damageEnemy(en, fin?42:22, fin); });
+      } else if (player.weapon === 1) {
+        player.attackCd = 0.17;
+        projectiles.push({ fromPlayer:true, x:player.x+dx*0.5, y:player.y+0.65, z:player.z+dz*0.5, vx:dx*18, vz:dz*18, dmg:22, col, homing:false, life:1.0, size:0.34 });
+      } else {
+        player.attackCd = 0.28; const ba = Math.atan2(dz, dx);
+        for (const off of [-0.22, 0.22]) { const a=ba+off; projectiles.push({ fromPlayer:true, x:player.x, y:player.y+0.7, z:player.z, vx:Math.cos(a)*11.5, vz:Math.sin(a)*11.5, dmg:18, col:[0.85,0.45,1], homing:true, life:1.3, size:0.4 }); }
+      }
+    }
+    function triggerWeaponSkill() {
+      if (player.skillCd > 0) return;
+      const { dx, dz } = getAimDir();
+      if (player.weapon === 0) {
+        player.skillCd = 1.5; player.iFrames = 0.22;
+        for (let s=0;s<5;s++) { const nx=player.x+dx*0.7, nz=player.z+dz*0.7; if (!isBlockedHoriz(nx,player.y,nz)) { afterimages.push({x:player.x,y:player.y,z:player.z,life:0.3,col:[0.4,0.9,1],facingRight:player.facingRight}); player.x=nx; player.z=nz; } }
+        spawnCallout('⚡ 居合瞬斩!', '#fde047');
+        enemies.forEach(en => { if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<2.5) damageEnemy(en, 60, true); });
+      } else if (player.weapon === 1) {
+        player.skillCd = 1.4; player.vx = -dx*10; player.vz = -dz*10; player.vy = 3.0;
+        const ba = Math.atan2(dz, dx);
+        for (let i=-2;i<=2;i++) { const a=ba+i*0.14; projectiles.push({fromPlayer:true,x:player.x,y:player.y+0.65,z:player.z,vx:Math.cos(a)*17,vz:Math.sin(a)*17,dmg:20,col:[0.35,0.92,1],homing:false,life:0.85,size:0.35}); }
+        spawnCallout('✦ 滑步齐射!', '#38bdf8');
+      } else {
+        player.skillCd = 1.8;
+        runeZones.push({ x:aimWorld.x, y:getSupportHeight(aimWorld.x,aimWorld.z,player.y+4,true)+0.06, z:aimWorld.z, radius:2.5, timer:0.35, maxTimer:0.35, col:[0.85,0.42,1] });
+        spawnCallout('✦ 星陨法阵!', '#e879f9');
+      }
+    }
+
+    function update(rawDt) {
+      if (hitstop > 0) { hitstop -= rawDt; cam.shake = Math.max(0, cam.shake - rawDt*1.4); return; }
+      const dt = Math.min(0.05, rawDt * (slowMo > 0 ? 0.35 : 1.0));
+      if (slowMo > 0) slowMo -= rawDt;
+
+      if (!camLocked && !isOrtho) {
+        if (keys['KeyQ']) cam.targetYaw -= 1.85 * rawDt;
+        if (keys['KeyE']) cam.targetYaw += 1.85 * rawDt;
+      }
+      cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, rawDt * 12);
+
+      // In 90° Ortho mode, WASD pans the CAD viewport smoothly!
+      if (isOrtho) {
+        const panSpd = 10.5 * rawDt;
+        if (keys['KeyW'] || keys['ArrowUp']) cam.z -= panSpd;
+        if (keys['KeyS'] || keys['ArrowDown']) cam.z += panSpd;
+        if (keys['KeyA'] || keys['ArrowLeft']) cam.x -= panSpd;
+        if (keys['KeyD'] || keys['ArrowRight']) cam.x += panSpd;
+        cam.x = Math.max(-7, Math.min(7, cam.x));
+        cam.z = Math.max(-7, Math.min(7, cam.z));
+      } else {
+        const fwdX = -Math.sin(cam.yaw), fwdZ = -Math.cos(cam.yaw);
+        const rightX = Math.cos(cam.yaw), rightZ = -Math.sin(cam.yaw);
+        let inF = 0, inR = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) inF += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) inF -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) inR += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) inR -= 1;
+        let mx = fwdX*inF + rightX*inR, mz = fwdZ*inF + rightZ*inR;
+        const ml = Math.hypot(mx, mz);
+        if (ml > 0.01) { mx/=ml; mz/=ml; if (Math.abs(mx*rightX+mz*rightZ)>0.15) player.facingRight = (mx*rightX+mz*rightZ)>0; }
+
+        player.attackCd = Math.max(0, player.attackCd-dt); player.attackAnim = Math.max(0, player.attackAnim-dt);
+        player.skillCd = Math.max(0, player.skillCd-dt); player.iFrames = Math.max(0, player.iFrames-dt);
+        player.buffTimer = Math.max(0, player.buffTimer-dt); player.dropThrough = Math.max(0, player.dropThrough-dt);
+        if (player.dashTimer <= 0) player.stamina = Math.min(player.maxStamina, player.stamina + 34*dt);
+
+        if (player.bufDash > 0 && player.dashTimer <= 0 && player.stamina >= 24) {
+          player.bufDash = 0; player.stamina -= 24;
+          player.dashDirX = ml>0.1?mx:0; player.dashDirZ = ml>0.1?mz:-1;
+          player.dashTimer = 0.16; player.iFrames = 0.22;
+        }
+        if (!isBuildMode && !isBlueprintMode && mouseDownLeft && player.attackCd <= 0) player.bufAtk = 0.12;
+        if (!isBuildMode && !isBlueprintMode && player.bufAtk > 0 && player.attackCd <= 0) { player.bufAtk = 0; triggerPrimaryAttack(); }
+
+        const spd = 6.2 * (player.buffTimer > 0 ? 1.18 : 1.0);
+        if (player.dashTimer > 0) {
+          player.dashTimer -= dt; player.vx = player.dashDirX*15.5; player.vz = player.dashDirZ*15.5;
+          if (Math.random()<0.6) afterimages.push({x:player.x,y:player.y,z:player.z,life:0.22,col:[0.35,0.85,1],facingRight:player.facingRight});
+        } else {
+          player.vx += (mx*spd - player.vx)*Math.min(1, 24*dt);
+          player.vz += (mz*spd - player.vz)*Math.min(1, 24*dt);
+        }
+        const nx = player.x + player.vx*dt, nz = player.z + player.vz*dt;
+        if (!isBlockedHoriz(nx, player.y, player.z)) player.x = nx; else player.vx = 0;
+        if (!isBlockedHoriz(player.x, player.y, nz)) player.z = nz; else player.vz = 0;
+
+        const prevY = player.y;
+        player.vy -= 26*dt; player.y += player.vy*dt;
+        const supY = getSupportHeight(player.x, player.z, prevY, player.dropThrough <= 0 && player.vy <= 0);
+        if (player.y <= supY) { player.y = supY; player.vy = 0; player.grounded = true; player.coyote = 0.11; }
+        else { player.grounded = false; player.coyote = Math.max(0, player.coyote - dt); }
+
+        // Roof cutaway detection
+        const gx = Math.floor(player.x + HALF_X), gy = Math.floor(player.y), gz = Math.floor(player.z + HALF_Z);
+        let roofed = false;
+        for (let ry = gy + 2; ry < VH; ry++) {
+          const rt = getV(gx, ry, gz);
+          if (rt !== BLK.AIR && rt !== BLK.TORCH && rt !== BLK.PLATFORM && rt !== BLK.GLASS) { roofed = true; break; }
+        }
+        player.inRoofedSpace = roofed;
+
+        // Beacon Synergy Buff when touching any powered Color Beacon!
+        for (const ev of beaconEval.values()) {
+          if (ev.status === 0) continue;
+          const bx = ev.x - HALF_X + 0.5, bz = ev.z - HALF_Z + 0.5;
+          if (Math.hypot(player.x - bx, player.z - bz) < 1.35 && Math.abs(player.y - ev.y) < 2.0) {
+            const label = `${COLOR_META[ev.filter].name}${ev.status === 2 ? '·⚡超频' : ''}`;
+            if (player.buffTimer < 7.0) {
+              if (player.buffTimer <= 0) spawnCallout(`✦ 激活 ${label} 武器附魔!`, '#fde047');
+              player.buffTimer = 8.0; player.buffColor = ev.filter || 7; player.buffName = label;
+            }
+          }
+        }
+
+        cam.x += (player.x - cam.x) * Math.min(1, rawDt * 7.5);
+        cam.y += (player.y - cam.y) * Math.min(1, rawDt * 6.5);
+        cam.z += (player.z - cam.z) * Math.min(1, rawDt * 7.5);
+      }
+
+      cam.shake = Math.max(0, cam.shake - rawDt * 1.6);
+      for (let i=projectiles.length-1;i>=0;i--) {
+        const p=projectiles[i]; p.life-=dt; p.x+=p.vx*dt; p.z+=p.vz*dt;
+        let hit=false;
+        for (const en of enemies) if (en.hp>0 && Math.hypot(en.x-p.x,en.z-p.z)<en.r+0.45) { damageEnemy(en, p.dmg); hit=true; break; }
+        if (hit||p.life<=0) projectiles.splice(i,1);
+      }
+      for (let i=runeZones.length-1;i>=0;i--) {
+        const rz=runeZones[i]; rz.timer-=dt;
+        if (rz.timer<=0) { spawnParticles(rz.x,rz.y+0.5,rz.z,rz.col,22,6); enemies.forEach(en=>{if(en.hp>0&&Math.hypot(en.x-rz.x,en.z-rz.z)<rz.radius+en.r)damageEnemy(en,65,true);}); runeZones.splice(i,1); }
+      }
+      for (let i=particles.length-1;i>=0;i--) { const pt=particles[i]; pt.life-=dt; pt.vy-=12*dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.z+=pt.vz*dt; if (pt.life<=0) particles.splice(i,1); }
+      for (let i=afterimages.length-1;i>=0;i--) { afterimages[i].life-=dt; if (afterimages[i].life<=0) afterimages.splice(i,1); }
+      for (let i=slashes.length-1;i>=0;i--) { slashes[i].life-=dt; if (slashes[i].life<=0) slashes.splice(i,1); }
+    }
+
+    // =========================================================================
+    // 12. WEBGL2 RENDERER (HD-2D + 90° ORTHO CAD + HEATMAP + GHOST BLUEPRINT)
+    // =========================================================================
+    const uMesh = {
+      vp: gl.getUniformLocation(meshProg, 'uViewProj'), model: gl.getUniformLocation(meshProg, 'uModel'),
+      uvScale: gl.getUniformLocation(meshProg, 'uUvScale'), tex: gl.getUniformLocation(meshProg, 'uTex'),
+      tint: gl.getUniformLocation(meshProg, 'uTint'), emissive: gl.getUniformLocation(meshProg, 'uEmissive'),
+      blueprint: gl.getUniformLocation(meshProg, 'uBlueprint'), camPos: gl.getUniformLocation(meshProg, 'uCamPos'),
+      fog: gl.getUniformLocation(meshProg, 'uFogColor'), lPos: gl.getUniformLocation(meshProg, 'uLightPos'),
+      lCol: gl.getUniformLocation(meshProg, 'uLightCol'), lRad: gl.getUniformLocation(meshProg, 'uLightRad'),
+      lCnt: gl.getUniformLocation(meshProg, 'uLightCount'),
+    };
+    const uSpr = {
+      vp: gl.getUniformLocation(spriteProg, 'uViewProj'), pos: gl.getUniformLocation(spriteProg, 'uPos'),
+      size: gl.getUniformLocation(spriteProg, 'uSize'), right: gl.getUniformLocation(spriteProg, 'uRight'),
+      up: gl.getUniformLocation(spriteProg, 'uUp'), flipX: gl.getUniformLocation(spriteProg, 'uFlipX'),
+      tex: gl.getUniformLocation(spriteProg, 'uTex'), tint: gl.getUniformLocation(spriteProg, 'uTint'),
+      flash: gl.getUniformLocation(spriteProg, 'uFlash'), lit: gl.getUniformLocation(spriteProg, 'uLit'),
+      lPos: gl.getUniformLocation(spriteProg, 'uLightPos'), lCol: gl.getUniformLocation(spriteProg, 'uLightCol'),
+      lRad: gl.getUniformLocation(spriteProg, 'uLightRad'), lCnt: gl.getUniformLocation(spriteProg, 'uLightCount'),
+    };
+
+    function blockTex(t) {
+      if (t===BLK.GRASS) return TEX.grass; if (t===BLK.DIRT) return TEX.dirt; if (t===BLK.STONE) return TEX.stone;
+      if (t===BLK.WOOD) return TEX.wood; if (t===BLK.PLATFORM) return TEX.platform; if (t===BLK.GLASS) return TEX.glass;
+      if (t===BLK.CRYSTAL) return TEX.crystal; if (t===BLK.MIRROR) return TEX.mirror; if (t===BLK.PRISM) return TEX.prism;
+      if (t===BLK.BEACON) return TEX.beacon; return TEX.wood;
+    }
+
+    function render(timeSec) {
+      const w = canvas.width, h = canvas.height, aspect = w / h;
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(isBlueprintMode ? 0.032 : 0.052, isBlueprintMode ? 0.068 : 0.070, isBlueprintMode ? 0.145 : 0.132, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      // Camera: Pure 90° Orthographic CAD View vs HD-2D Perspective View!
+      let proj, view, eye;
+      if (isOrtho) {
+        const hh = cam.orthoHalf, hw = hh * aspect;
+        proj = mat4Ortho(-hw, hw, -hh, hh, -40, 80);
+        eye = [cam.x, 26.0, cam.z + 0.001]; // Pure top-down looking straight down -Y!
+        view = mat4LookAt(eye, [cam.x, isBlueprintMode ? bpSliceY : 2.0, cam.z], [0, 0, -1]);
+        cam.right = [1, 0, 0]; cam.up = [0, 0, -1];
+      } else {
+        const shX = (Math.random()-0.5)*cam.shake, shY = (Math.random()-0.5)*cam.shake;
+        const tgt = [cam.x + shX, (isBlueprintMode ? bpSliceY : cam.y) + 0.6 + shY, cam.z];
+        const pPitch = isBlueprintMode ? 0.88 : cam.pitch;
+        eye = [
+          tgt[0] + Math.sin(cam.yaw) * Math.cos(pPitch) * cam.dist,
+          tgt[1] + Math.sin(pPitch) * cam.dist,
+          tgt[2] + Math.cos(cam.yaw) * Math.cos(pPitch) * cam.dist,
+        ];
+        proj = mat4Perspective(38 * Math.PI / 180, aspect, 0.5, 85.0);
+        view = mat4LookAt(eye, tgt, [0, 1, 0]);
+        cam.right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)]; cam.up = [0, 1, 0];
+      }
+      cam.eye = eye;
+      cam.viewProj = mat4Mul(proj, view);
+      cam.invViewProj = mat4Invert(cam.viewProj);
+      updateRayPick();
+
+      // Dynamic Lights
+      const lPos = new Float32Array(30), lCol = new Float32Array(30), lRad = new Float32Array(10);
+      let lc = 0;
+      function pushLight(x, y, z, col, rad) {
+        if (lc >= 10) return;
+        lPos[lc*3]=x; lPos[lc*3+1]=y; lPos[lc*3+2]=z; lCol[lc*3]=col[0]; lCol[lc*3+1]=col[1]; lCol[lc*3+2]=col[2]; lRad[lc]=rad; lc++;
+      }
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        const i = vIdx(x,y,z), t = vType[i];
+        if (t === BLK.CRYSTAL) pushLight(x-HALF_X+0.5, y+0.6, z-HALF_Z+0.5, maskToRgb(vMeta[i]>>2), 6.2);
+        else if (t === BLK.TORCH) pushLight(x-HALF_X+0.5, y+0.8, z-HALF_Z+0.5, [1.0, 0.58, 0.18], 6.8);
+        else if (t === BLK.BEACON) {
+          const ev = beaconEval.get(i);
+          if (ev && ev.status > 0) pushLight(x-HALF_X+0.5, y+1.1, z-HALF_Z+0.5, maskToRgb(ev.filter||7), ev.status===2?7.5:5.0);
+        }
+      }
+
+      // === PASS 1: 3D VOXEL WORLD (Respects CT Single-Layer Slice & Glass Transparency) ===
+      gl.useProgram(meshProg);
+      gl.bindVertexArray(cubeGeo.vao);
+      gl.uniformMatrix4fv(uMesh.vp, false, cam.viewProj);
+      gl.uniform3fv(uMesh.camPos, eye); gl.uniform3f(uMesh.fog, 0.052, 0.070, 0.132);
+      gl.uniform3fv(uMesh.lPos, lPos); gl.uniform3fv(uMesh.lCol, lCol); gl.uniform1fv(uMesh.lRad, lRad); gl.uniform1i(uMesh.lCnt, lc);
+      gl.uniform1i(uMesh.tex, 0);
+
+      function drawCube(x, y, z, sx, sy, sz, tex, tint, emissive = 0, bpFlag = 0) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniformMatrix4fv(uMesh.model, false, mat4TRS(x, y, z, sx, sy, sz));
+        gl.uniform4fv(uMesh.tint, tint); gl.uniform1f(uMesh.emissive, emissive);
+        gl.uniform1f(uMesh.blueprint, bpFlag); gl.uniform2f(uMesh.uvScale, 1, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, cubeGeo.count);
+      }
+
+      const glassQueue = [];
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        const i = vIdx(x,y,z);
+        if (!vExposed[i] && !isBlueprintMode) continue;
+        if (vType[i] === BLK.AIR) continue;
+        if (isBlockCutaway(x,y,z)) continue;
+        const t = vType[i], m = vMeta[i];
+        const wx = x - HALF_X + 0.5, wz = z - HALF_Z + 0.5;
+
+        // In Blueprint Mode: blocks below bpSliceY are dimmed reference floor; blocks AT bpSliceY are crisp!
+        let alpha = 1.0, bpFlag = 0.0;
+        if (isBlueprintMode) {
+          if (y < bpSliceY) { alpha = 0.25; bpFlag = 1.0; }
+          else if (bpTab === 1 && t !== BLK.CRYSTAL && t !== BLK.BEACON) { alpha = 0.34; bpFlag = 1.0; }
+        }
+
+        if (t === BLK.GLASS) { glassQueue.push([wx, y+0.5, wz, alpha]); continue; }
+        if (t === BLK.PLATFORM) { drawCube(wx, y+0.125, wz, 1.0, 0.25, 1.0, TEX.platform, [1,1,1,alpha], 0, bpFlag); continue; }
+        if (t === BLK.TORCH) {
+          drawCube(wx, y+0.35, wz, 0.18, 0.7, 0.18, TEX.wood, [1,0.9,0.8,alpha], 0, bpFlag);
+          drawCube(wx, y+0.76, wz, 0.22, 0.22, 0.22, TEX.beacon, [1,0.68,0.2,alpha], 0.95, 0); continue;
+        }
+        if (t === BLK.CRYSTAL) {
+          const rgb = maskToRgb(m >> 2);
+          drawCube(wx, y+0.48, wz, 0.76, 0.92, 0.76, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.85, 0);
+          // Emitter directional nozzle nub!
+          const d = DIR_LIST[m & 3];
+          drawCube(wx + d.dx*0.42, y+0.5, wz + d.dz*0.42, 0.22, 0.22, 0.22, TEX.beacon, [1,1,1,1], 1.0, 0);
+          continue;
+        }
+        if (t === BLK.MIRROR) {
+          drawCube(wx, y+0.12, wz, 0.85, 0.24, 0.85, TEX.stone, [0.8,0.85,0.9,alpha], 0, bpFlag);
+          drawCube(wx, y+0.52, wz, 0.58, 0.68, 0.58, TEX.mirror, [0.85,0.95,1.0,1], 0.35, 0); continue;
+        }
+        if (t === BLK.PRISM) {
+          drawCube(wx, y+0.5, wz, 0.72, 0.9, 0.72, TEX.prism, [1,1,1,1], 0.55, 0); continue;
+        }
+        if (t === BLK.BEACON) {
+          const ev = beaconEval.get(i);
+          const rgb = maskToRgb(m || 7);
+          const pwr = ev ? ev.status : 0;
+          const dim = pwr === 0 ? 0.38 : (pwr === 1 ? 0.85 : 1.15);
+          drawCube(wx, y+0.5, wz, 0.84, 0.96, 0.84, TEX.beacon, [rgb[0]*dim, rgb[1]*dim, rgb[2]*dim, 1], pwr===2?1.0:(pwr===1?0.55:0.05), 0);
+          continue;
+        }
+        const sy = m===1 ? 0.5 : 1.0, sxz = m===2 ? 0.42 : 1.0;
+        drawCube(wx, y + sy*0.5, wz, sxz, sy, sxz, blockTex(t), [1,1,1,alpha], 0, bpFlag);
+      }
+
+      // Draw translucent Glass blocks
+      gl.depthMask(false);
+      for (const [gx, gy, gz, al] of glassQueue) drawCube(gx, gy, gz, 0.98, 0.98, 0.98, TEX.glass, [0.75, 0.94, 1.0, al * 0.65], 0.2, 0);
+      gl.depthMask(true);
+
+      // === PASS 1.5: EMBEDDED CONDUITS (Tab ②) + GHOST BLUEPRINT PREVIEW (Tab ③) ===
+      if (isBlueprintMode && bpTab === 1) {
+        for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+          const i = vIdx(x, bpSliceY, z);
+          if (!vFiber[i]) continue;
+          const pwr = (fiberR[i] + fiberG[i] + fiberB[i]) > 0;
+          const cMask = (fiberR[i]?1:0) | (fiberG[i]?2:0) | (fiberB[i]?4:0);
+          const rgb = pwr ? maskToRgb(cMask) : [0.5, 0.62, 0.85];
+          const wx = x - HALF_X + 0.5, wy = bpSliceY + 0.52, wz = z - HALF_Z + 0.5;
+          drawCube(wx, wy, wz, 0.30, 0.30, 0.30, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], pwr?1.2:0.45, 0);
+          // Horizontal connections on sliceY
+          for (const [dx,dz,ox,oz,sx,sz] of [[1,0,0.5,0,0.72,0.14],[0,1,0,0.5,0.14,0.72]]) {
+            const nx=x+dx, nz=z+dz;
+            if (inBounds(nx,bpSliceY,nz) && (vFiber[vIdx(nx,bpSliceY,nz)] || vType[vIdx(nx,bpSliceY,nz)]===BLK.CRYSTAL || vType[vIdx(nx,bpSliceY,nz)]===BLK.BEACON)) {
+              drawCube(wx+ox, wy, wz+oz, sx, 0.14, sz, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], pwr?1.15:0.4, 0);
+            }
+          }
+          // Vertical ▲ / ▼ indicators if fiber connects to sliceY+1 or sliceY-1!
+          if (inBounds(x, bpSliceY+1, z) && (vFiber[vIdx(x,bpSliceY+1,z)] || vType[vIdx(x,bpSliceY+1,z)]===BLK.CRYSTAL || vType[vIdx(x,bpSliceY+1,z)]===BLK.BEACON)) {
+            drawCube(wx, wy + 0.32, wz, 0.18, 0.34, 0.18, TEX.beacon, [1.0, 0.92, 0.25, 1], 1.2, 0);
+          }
+          if (inBounds(x, bpSliceY-1, z) && (vFiber[vIdx(x,bpSliceY-1,z)] || vType[vIdx(x,bpSliceY-1,z)]===BLK.CRYSTAL || vType[vIdx(x,bpSliceY-1,z)]===BLK.BEACON)) {
+            drawCube(wx, wy - 0.32, wz, 0.18, 0.34, 0.18, TEX.crystal, [0.25, 0.95, 1.0, 1], 1.2, 0);
+          }
+        }
+      }
+
+      // Blueprint Tab ③: Ghost Hologram Stamp Preview OR Box-Select Highlight!
+      if (isBlueprintMode && bpTab === 2) {
+        gl.depthMask(false);
+        if (bpCopySubMode === 'copy' && isDraggingBlueprint && dragStartCell && dragCurCell) {
+          const minX=Math.min(dragStartCell.x,dragCurCell.x), maxX=Math.max(dragStartCell.x,dragCurCell.x);
+          const minZ=Math.min(dragStartCell.z,dragCurCell.z), maxZ=Math.max(dragStartCell.z,dragCurCell.z);
+          const cx = (minX+maxX+1)/2 - HALF_X, cz = (minZ+maxZ+1)/2 - HALF_Z;
+          drawCube(cx, bpSliceY + 1.5, cz, maxX-minX+1.06, 3.2, maxZ-minZ+1.06, TEX.crystal, [0.98, 0.82, 0.2, 0.32], 0.9, 1.0);
+        } else if (bpCopySubMode === 'paste' && savedBlueprint && rayPick.sliceCell) {
+          const { w: bw, d: bd, blocks } = savedBlueprint;
+          for (const b of blocks) {
+            const [rx, rz] = rotateOffset(b.x, b.z, bw, bd, ghostRotation);
+            const tx = rayPick.sliceCell.x + rx, ty = bpSliceY + b.y, tz = rayPick.sliceCell.z + rz;
+            if (!inBounds(tx, ty, tz)) continue;
+            drawCube(tx-HALF_X+0.5, ty+0.5, tz-HALF_Z+0.5, 0.98, 0.98, 0.98, TEX.crystal, [0.25, 0.92, 1.0, 0.42], 0.95, 1.0);
+          }
+        }
+        gl.depthMask(true);
+      }
+
+      // Single-Cell Cursor Preview
+      const curPreview = isBlueprintMode ? rayPick.sliceCell : (isBuildMode ? rayPick.place : null);
+      if (curPreview && !(isBlueprintMode && bpTab === 2 && bpCopySubMode === 'paste')) {
+        gl.depthMask(false);
+        drawCube(curPreview.x-HALF_X+0.5, curPreview.y+0.5, curPreview.z-HALF_Z+0.5, 1.03, 1.03, 1.03, TEX.crystal, isBlueprintMode?[0.25,0.95,1,0.45]:[0.98,0.82,0.25,0.4], 0.9, 1.0);
+        gl.depthMask(true);
+      }
+
+      // === PASS 2: SPRITES, HEATMAP GRID & LUMINOUS OPEN-AIR BEAMS ===
+      gl.useProgram(spriteProg);
+      gl.bindVertexArray(quadGeo.vao);
+      gl.uniformMatrix4fv(uSpr.vp, false, cam.viewProj);
+      gl.uniform3fv(uSpr.lPos, lPos); gl.uniform3fv(uSpr.lCol, lCol); gl.uniform1fv(uSpr.lRad, lRad); gl.uniform1i(uSpr.lCnt, lc);
+      gl.uniform1i(uSpr.tex, 0);
+
+      function drawQuad(tex, pos, size, right, up, tint, flipX = 0, flash = 0, lit = 0) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform3fv(uSpr.pos, pos); gl.uniform2fv(uSpr.size, size);
+        gl.uniform3fv(uSpr.right, right); gl.uniform3fv(uSpr.up, up);
+        gl.uniform4fv(uSpr.tint, tint); gl.uniform1f(uSpr.flipX, flipX);
+        gl.uniform1f(uSpr.flash, flash); gl.uniform1f(uSpr.lit, lit);
+        gl.drawArrays(gl.TRIANGLES, 0, quadGeo.count);
+      }
+
+      // Blueprint Mode: Crisp CAD Grid Lines + Tab ① Light & Color Heatmap Overlay on bpSliceY!
+      if (isBlueprintMode) {
+        gl.depthMask(false);
+        for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+          const i = vIdx(x, bpSliceY, z);
+          const wx = x - HALF_X + 0.5, wz = z - HALF_Z + 0.5;
+          if (bpTab === 0) {
+            const lr = lightR[i], lg = lightG[i], lb = lightB[i];
+            const tot = lr + lg + lb;
+            if (tot > 0) {
+              const mx = Math.max(lr, lg, lb, 1);
+              const al = Math.min(0.72, 0.16 + (tot / 120) * 0.55);
+              drawQuad(TEX.gridTile, [wx, bpSliceY + 0.08, wz], [0.96, 0.96], [1,0,0], [0,0,1], [lr/mx, lg/mx, lb/mx, al]);
+            } else {
+              drawQuad(TEX.gridTile, [wx, bpSliceY + 0.05, wz], [0.96, 0.96], [1,0,0], [0,0,1], [0.35, 0.55, 0.85, 0.16]);
+            }
+          } else {
+            drawQuad(TEX.gridTile, [wx, bpSliceY + 0.06, wz], [0.98, 0.98], [1,0,0], [0,0,1], [0.32, 0.68, 1.0, 0.24]);
+          }
+        }
+        gl.depthMask(true);
+      }
+
+      // Upright Pixel Sprites (Hero & Enemies — skipped in pure 90° ortho CAD to keep blueprint crystal clean)
+      if (!isOrtho) {
+        gl.depthMask(false);
+        const pSup = getSupportHeight(player.x, player.z, player.y, true);
+        drawQuad(TEX.glow, [player.x, pSup+0.04, player.z], [0.95, 0.95], [1,0,0], [0,0,1], [0,0,0,0.52]);
+        gl.depthMask(true);
+        for (const en of enemies) {
+          if (en.hp<=0) continue;
+          drawQuad(TEX.golem, [en.x, en.y+0.8, en.z], [1.6, 1.6], cam.right, cam.up, [1,1,1,1], en.facingRight?0:1, en.hitFlash>0?1:0, 1);
+        }
+        const bob = (Math.hypot(player.vx,player.vz)>0.6 && player.grounded) ? Math.abs(Math.sin(timeSec*15))*0.12 : 0;
+        drawQuad(TEX.hero, [player.x, player.y+0.66+bob, player.z], [1.3, 1.3], cam.right, cam.up, [1,1,1,1], player.facingRight?0:1, 0, 1);
+      }
+
+      // === PASS 3: ADDITIVE LUMINOUS OPEN-AIR BEAMS (VISIBLE DECAY!), RADIANT AURAS & OVERCLOCK PILLARS ===
+      gl.depthMask(false);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+      // 3D Open-Air Focused Beams (thickness & brightness taper visually with air distance decay!)
+      for (const seg of beamSegments) {
+        if (isBlueprintMode && seg.y > bpSliceY) continue;
+        const x1 = seg.x1 - HALF_X + 0.5, z1 = seg.z1 - HALF_Z + 0.5;
+        const x2 = seg.x2 - HALF_X + 0.5, z2 = seg.z2 - HALF_Z + 0.5;
+        const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+        if (len < 0.05) continue;
+        const midX = (x1 + x2) / 2, midZ = (z1 + z2) / 2, by = seg.y + 0.52;
+        const rgb = maskToRgb(seg.mask);
+        const avgP = (seg.p1 + seg.p2) * 0.5;
+        const thick = Math.max(0.14, Math.min(0.46, 0.14 + (avgP / 90) * 0.34));
+        const alpha = Math.max(0.32, Math.min(0.95, 0.25 + (avgP / 90) * 0.72));
+        const dirVec = [dx / len, 0, dz / len];
+        const perpHoriz = [-dz / len, 0, dx / len];
+        // Cross-plane volumetric beam (visible from BOTH HD-2D side view AND 90° Ortho top-down!)
+        drawQuad(TEX.glow, [midX, by, midZ], [len + 0.35, thick * 1.8], dirVec, perpHoriz, [rgb[0], rgb[1], rgb[2], alpha]);
+        drawQuad(TEX.glow, [midX, by, midZ], [len + 0.2, thick * 0.55], dirVec, perpHoriz, [1, 1, 1, alpha * 0.85]);
+        if (!isOrtho) {
+          drawQuad(TEX.glow, [midX, by, midZ], [len + 0.35, thick * 1.5], dirVec, [0, 1, 0], [rgb[0], rgb[1], rgb[2], alpha * 0.85]);
+        }
+      }
+
+      // Radiant Crystal Auras & Powered/Overclocked Beacon Pillars!
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        if (isBlueprintMode && y > bpSliceY) continue;
+        const i = vIdx(x,y,z), t = vType[i];
+        if (t === BLK.CRYSTAL) {
+          const rgb = maskToRgb(vMeta[i] >> 2);
+          const pulse = 3.2 + Math.sin(timeSec * 3.5 + x) * 0.25;
+          drawQuad(TEX.glow, [x-HALF_X+0.5, y+0.08, z-HALF_Z+0.5], [pulse, pulse], [1,0,0], [0,0,1], [rgb[0], rgb[1], rgb[2], 0.28]);
+        } else if (t === BLK.BEACON) {
+          const ev = beaconEval.get(i);
+          if (!ev || ev.status === 0) continue;
+          const rgb = maskToRgb(ev.filter || 7);
+          const bx = x - HALF_X + 0.5, bz = z - HALF_Z + 0.5;
+          const over = ev.status === 2;
+          const hScale = over ? 4.8 : 2.5, wScale = over ? 1.5 : 0.85;
+          if (!isOrtho) {
+            drawQuad(TEX.glow, [bx, y + hScale*0.5 + 0.5, bz], [wScale, hScale], cam.right, cam.up, [rgb[0], rgb[1], rgb[2], over?0.82:0.55]);
+            drawQuad(TEX.glow, [bx, y + hScale*0.5 + 0.5, bz], [wScale*0.35, hScale], cam.right, cam.up, [1, 1, 1, over?0.95:0.65]);
+          } else {
+            drawQuad(TEX.glow, [bx, y + 0.65, bz], [over?2.2:1.3, over?2.2:1.3], [1,0,0], [0,0,1], [rgb[0], rgb[1], rgb[2], over?0.85:0.55]);
+          }
+        }
+      }
+
+      for (const af of afterimages) drawQuad(TEX.hero, [af.x, af.y+0.66, af.z], [1.3,1.3], cam.right, cam.up, [af.col[0],af.col[1],af.col[2],af.life*2], af.facingRight?0:1);
+      for (const sl of slashes) { const rx=[Math.cos(sl.angle),0,Math.sin(sl.angle)], rz=[-Math.sin(sl.angle),0,Math.cos(sl.angle)]; drawQuad(TEX.slash,[sl.x,sl.y,sl.z],[sl.size,sl.size],rx,rz,[sl.col[0],sl.col[1],sl.col[2],sl.life/sl.maxLife]); }
+      for (const pr of projectiles) drawQuad(TEX.glow, [pr.x,pr.y,pr.z], [pr.size*2.4,pr.size*2.4], cam.right, cam.up, [pr.col[0],pr.col[1],pr.col[2],0.95]);
+      for (const pt of particles) drawQuad(TEX.glow, [pt.x,pt.y,pt.z], [pt.size*2,pt.size*2], cam.right, cam.up, [pt.col[0],pt.col[1],pt.col[2],pt.life/pt.maxLife]);
+
+      gl.depthMask(true);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+
+    // =========================================================================
+    // 13. UI & INPUT WIRING
+    // =========================================================================
+    function buildSliceElevatorUI() {
+      const box = document.getElementById('sliceButtons');
+      box.innerHTML = '';
+      for (let y = 0; y < VH; y++) {
+        const b = document.createElement('button');
+        b.className = `px-2.5 py-0.5 rounded border text-xs font-mono cursor-pointer transition ${y === bpSliceY ? 'border-sky-400 bg-sky-500/35 text-white font-bold' : 'border-white/15 text-slate-300 hover:border-sky-400'}`;
+        b.textContent = `Y=${y}`;
+        b.onclick = () => { bpSliceY = y; syncUI(); };
+        box.appendChild(b);
+      }
+    }
+
+    function syncUI() {
+      document.getElementById('blueprintBar').classList.toggle('hidden', !isBlueprintMode);
+      document.getElementById('ctElevator').classList.toggle('hidden', !isBlueprintMode);
+      document.getElementById('normalStats').classList.toggle('hidden', isBlueprintMode);
+      document.getElementById('buildBar').classList.toggle('hidden', isBlueprintMode || !isBuildMode);
+      document.getElementById('combatBar').classList.toggle('hidden', isBlueprintMode || isBuildMode);
+      document.getElementById('tiltShiftLayer').style.opacity = (isBlueprintMode || isOrtho) ? '0' : '1';
+
+      document.getElementById('toggleModeBtn').textContent = isBuildMode ? '🏗 自由建造中 (B切战斗)' : '⚔ 动作战斗中 (B切建造)';
+      document.getElementById('blueprintBtn').textContent = isBlueprintMode ? '✦ 退出三合一蓝图 (Tab)' : '✦ Tab 三合一工程蓝图';
+      document.getElementById('orthoBtn').textContent = isOrtho ? '📐 V 正交顶视: 开' : '📐 V 正交顶视: 关';
+      document.getElementById('camLockBtn').textContent = camLocked ? '🔒 视角锁定 (L解锁)' : '🔓 视角自由 (Q/E转)';
+      document.getElementById('modeTitle').textContent = isBlueprintMode
+        ? `✦ 蓝图工程 · Y=${bpSliceY} ${isOrtho ? '(90°正交CAD)' : '(斜俯切面)'}`
+        : (isBuildMode ? '🏗 HD-2D 原子体素建造' : '⚔ 高机动动作战斗');
+
+      document.querySelectorAll('.bp-tab').forEach((el, idx) => el.classList.toggle('bp-tab-active', idx === bpTab));
+      document.getElementById('bpSub0').classList.toggle('hidden', bpTab !== 0);
+      document.getElementById('bpSub1').classList.toggle('hidden', bpTab !== 1);
+      document.getElementById('bpSub2').classList.toggle('hidden', bpTab !== 2);
+      document.querySelectorAll('.cur-slice-txt').forEach(el => el.textContent = bpSliceY);
+
+      document.getElementById('bpCopyModeBtn').classList.toggle('border-amber-400', bpCopySubMode === 'copy');
+      document.getElementById('bpCopyModeBtn').classList.toggle('bg-amber-500/25', bpCopySubMode === 'copy');
+      document.getElementById('bpPasteModeBtn').classList.toggle('border-sky-400', bpCopySubMode === 'paste');
+      document.getElementById('bpPasteModeBtn').classList.toggle('bg-sky-500/25', bpCopySubMode === 'paste');
+
+      document.getElementById('rotPropBtn').textContent = `R 旋转/形态: ${DIR_LIST[selectedDir].name} / ${SHAPE_NAMES[selectedShape]}`;
+      buildSliceElevatorUI();
+    }
+
+    document.getElementById('toggleModeBtn').onclick = () => { isBlueprintMode = false; isOrtho = false; isBuildMode = !isBuildMode; syncUI(); };
+    document.getElementById('blueprintBtn').onclick = () => { isBlueprintMode = !isBlueprintMode; if (isBlueprintMode) isOrtho = true; else isOrtho = false; syncUI(); };
+    document.getElementById('bpExitBtn').onclick = () => { isBlueprintMode = false; isOrtho = false; syncUI(); };
+    document.getElementById('orthoBtn').onclick = () => { isOrtho = !isOrtho; syncUI(); };
+    document.getElementById('bpOrthoShortcut').onclick = () => { isOrtho = !isOrtho; syncUI(); };
+    document.getElementById('camLockBtn').onclick = () => { camLocked = !camLocked; syncUI(); };
+    document.getElementById('resetWorldBtn').onclick = () => { buildStarterWorld(); spawnEnemies(); spawnCallout('↻ 世界与光路已重置', '#38bdf8'); };
+    document.getElementById('rotPropBtn').onclick = () => { selectedDir = (selectedDir + 1) % 4; selectedShape = (selectedShape + 1) % 3; syncUI(); };
+    document.getElementById('bpCopyModeBtn').onclick = () => { bpCopySubMode = 'copy'; syncUI(); };
+    document.getElementById('bpPasteModeBtn').onclick = () => { bpCopySubMode = 'paste'; syncUI(); };
+    document.getElementById('bpRotGhostBtn').onclick = () => { ghostRotation = (ghostRotation + 1) % 4; spawnCallout(`虚影旋转 ${ghostRotation * 90}°`, '#38bdf8'); };
+
+    document.querySelectorAll('.bp-tab').forEach(b => b.onclick = () => { bpTab = Number(b.dataset.bptab); syncUI(); });
+    document.querySelectorAll('.build-slot').forEach(b => b.onclick = () => {
+      selectedBlock = Number(b.dataset.b);
+      document.querySelectorAll('.build-slot').forEach(el => el.classList.toggle('slot-active', el === b));
+    });
+    document.querySelectorAll('.col-btn').forEach(b => b.onclick = () => {
+      selectedColor = Number(b.dataset.col);
+      document.querySelectorAll('.col-btn').forEach(el => el.classList.remove('ring-2', 'ring-white'));
+      b.classList.add('ring-2', 'ring-white');
+    });
+    document.querySelectorAll('.weapon-slot').forEach(b => b.onclick = () => {
+      player.weapon = Number(b.dataset.w);
+      document.querySelectorAll('.weapon-slot').forEach((el, i) => el.classList.toggle('slot-active', i === player.weapon));
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      mouseNdc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      mouseNdc.y = -(((e.clientY - r.top) / r.height) * 2 - 1);
+
+      // Smooth Drag-to-Route Conduit (Tab ②) or Drag-Box Selection (Tab ③)
+      if (isBlueprintMode && isDraggingBlueprint && rayPick.sliceCell) {
+        dragCurCell = rayPick.sliceCell;
+        if (bpTab === 1) {
+          setFiber(dragCurCell.x, bpSliceY, dragCurCell.z, !dragIsRight);
+          recomputeWorld();
+        }
+      }
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => {
+      if (isBlueprintMode) {
+        const c = rayPick.sliceCell;
+        if (!c) return;
+        if (bpTab === 0) {
+          // Heatmap Tab: click Beacon to tune Color Filter directly!
+          if (getV(c.x, c.y, c.z) === BLK.BEACON) {
+            const cur = getM(c.x, c.y, c.z);
+            const nxt = FILTER_CYCLE[(FILTER_CYCLE.indexOf(cur) + 1) % FILTER_CYCLE.length];
+            setV(c.x, c.y, c.z, BLK.BEACON, nxt);
+            recomputeWorld();
+            spawnCallout(`色频切换 → ${COLOR_META[nxt].name}`, '#fde047');
+          }
+        } else if (bpTab === 1) {
+          isDraggingBlueprint = true; dragIsRight = (e.button === 2);
+          setFiber(c.x, bpSliceY, c.z, !dragIsRight);
+          recomputeWorld();
+        } else if (bpTab === 2) {
+          if (bpCopySubMode === 'copy') {
+            isDraggingBlueprint = true; dragStartCell = { ...c }; dragCurCell = { ...c };
+          } else {
+            stampGhostBlueprint(c);
+          }
+        }
+        return;
+      }
+      if (isBuildMode) {
+        handleNormalBuildClick(e.button === 2);
+      } else {
+        if (e.button === 0) { mouseDownLeft = true; player.bufAtk = 0.14; }
+        else if (e.button === 2) triggerWeaponSkill();
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) mouseDownLeft = false;
+      if (isBlueprintMode && isDraggingBlueprint) {
+        if (bpTab === 2 && bpCopySubMode === 'copy' && dragStartCell && dragCurCell) {
+          captureBlueprintBox(dragStartCell, dragCurCell);
+        }
+        isDraggingBlueprint = false; dragStartCell = null; dragCurCell = null;
+      }
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (isOrtho) cam.orthoHalf = Math.max(4.5, Math.min(13.0, cam.orthoHalf + e.deltaY * 0.005));
+      else cam.dist = Math.max(8.5, Math.min(22.0, cam.dist + e.deltaY * 0.009));
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Tab') { isBlueprintMode = !isBlueprintMode; isOrtho = isBlueprintMode; syncUI(); return; }
+      if (e.code === 'KeyV') { isOrtho = !isOrtho; syncUI(); return; }
+      if (e.code === 'KeyB') { isBlueprintMode = false; isOrtho = false; isBuildMode = !isBuildMode; syncUI(); return; }
+      if (e.code === 'KeyL') { camLocked = !camLocked; syncUI(); return; }
+      if (e.code === 'PageUp') { bpSliceY = Math.min(VH - 1, bpSliceY + 1); syncUI(); return; }
+      if (e.code === 'PageDown') { bpSliceY = Math.max(0, bpSliceY - 1); syncUI(); return; }
+      if (e.code === 'KeyR') {
+        if (isBlueprintMode && bpTab === 2) { ghostRotation = (ghostRotation + 1) % 4; spawnCallout(`虚影旋转 ${ghostRotation*90}°`, '#38bdf8'); }
+        else { selectedDir = (selectedDir + 1) % 4; selectedShape = (selectedShape + 1) % 3; syncUI(); }
+        return;
+      }
+      if (e.code === 'KeyC') { player.dropThrough = 0.22; return; }
+      if (e.code === 'Space' && !isOrtho && (player.grounded || player.coyote > 0)) { player.vy = 9.8; player.grounded = false; player.coyote = 0; }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') player.bufDash = 0.14;
+      if (e.code === 'KeyF' && !isBuildMode && !isBlueprintMode) triggerWeaponSkill();
+
+      const num = Number(e.key);
+      if (e.key >= '0' && e.key <= '9') {
+        if (isBlueprintMode && num >= 1 && num <= 3) { bpTab = num - 1; syncUI(); }
+        else if (isBuildMode && !isBlueprintMode) {
+          const map = [BLK.TORCH, BLK.DIRT, BLK.STONE, BLK.WOOD, BLK.GLASS, BLK.PLATFORM, BLK.CRYSTAL, BLK.MIRROR, BLK.PRISM, BLK.BEACON];
+          selectedBlock = map[num];
+          document.querySelectorAll('.build-slot').forEach(el => el.classList.toggle('slot-active', Number(el.dataset.b) === selectedBlock));
+        } else if (!isBuildMode && num >= 1 && num <= 3) {
+          player.weapon = num - 1;
+          document.querySelectorAll('.weapon-slot').forEach((el, i) => el.classList.toggle('slot-active', i === player.weapon));
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    syncUI();
+    let lastTime = performance.now(), fpsAcc = 0, fpsFrames = 0;
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render(now / 1000);
+
+      fpsAcc += dt; fpsFrames++;
+      if (fpsAcc >= 0.4) { document.getElementById('fpsReadout').textContent = `${Math.round(fpsFrames/fpsAcc)} FPS`; fpsAcc = 0; fpsFrames = 0; }
+      document.getElementById('hpText').textContent = `${player.hp}`;
+      document.getElementById('stamText').textContent = `${Math.round(player.stamina)}`;
+      document.getElementById('camAngleText').textContent = `Y=${player.y.toFixed(1)}`;
+      document.getElementById('cutawayBadge').classList.toggle('hidden', !player.inRoofedSpace || isBlueprintMode || isOrtho);
+
+      // Update Live Optical Probe HUD for hovered cell!
+      const pCell = isBlueprintMode ? rayPick.sliceCell : rayPick.hit;
+      const probeEl = document.getElementById('probeBox');
+      if (pCell) {
+        const pi = vIdx(pCell.x, pCell.y, pCell.z);
+        const bt = vType[pi], lr = lightR[pi], lg = lightG[pi], lb = lightB[pi];
+        let extra = '';
+        if (bt === BLK.BEACON) {
+          const ev = beaconEval.get(pi);
+          const stTxt = ev.status === 2 ? '⚡满载超频' : (ev.status === 1 ? '✓ 正常运转' : '✕ 光强不足');
+          extra = ` | 目标[${COLOR_META[ev.filter].name}] 有效=${ev.eff} (${stTxt})`;
+        } else if (bt === BLK.CRYSTAL) {
+          extra = ` | 发射[${COLOR_META[vMeta[pi]>>2].name} 90⚡]`;
+        } else if (vFiber[pi]) {
+          extra = ` | 内嵌暗线(R:${fiberR[pi]} G:${fiberG[pi]} B:${fiberB[pi]})`;
+        }
+        probeEl.textContent = `探针(${pCell.x},${pCell.y},${pCell.z}) ${BLK_NAMES[bt]} · 光强 R:${lr} G:${lg} B:${lb}${extra}`;
+      }
+
+      const buffEl = document.getElementById('buffBadge');
+      if (player.buffTimer > 0) {
+        buffEl.classList.remove('hidden');
+        document.getElementById('buffName').textContent = player.buffName;
+        document.getElementById('buffTimer').textContent = `${player.buffTimer.toFixed(1)}s`;
+      } else buffEl.classList.add('hidden');
+
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

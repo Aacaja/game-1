@@ -1,0 +1,1673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棱镜纪元 · Prismatica — 2.5D 魔导光学与芯片原型</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas {
+      image-rendering: pixelated;
+      touch-action: none;
+    }
+    .tool-btn.active {
+      outline: 2px solid var(--primary);
+      outline-offset: -1px;
+    }
+    .layer-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .chip-card.active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <div class="max-w-7xl mx-auto p-3 sm:p-4 space-y-3">
+    <!-- Top Header & Mode Switcher -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 border border-[var(--border)]" style="background: linear-gradient(135deg, #ef4444 0%, #22c55e 50%, #3b82f6 100%); color: #fff;">
+          ◈
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base font-bold leading-tight truncate">棱镜纪元 · Prismatica</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">2.5D 魔导光学原型 v0.1</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">分光折射 · 地下波分复用光缆 · 同频共振 · 1×1 芯片封装 → 嵌入魔导法杖实战</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="modeSandboxBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] transition cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">
+          ✦ 模式一：2.5D 光学工坊
+        </button>
+        <button id="modeArenaBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] transition cursor-pointer bg-[var(--background)] text-[var(--foreground)]">
+          ⚔ 模式二：法杖试炼场（冒险实战）
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================== MODE 1: 2.5D OPTICAL SANDBOX ===================== -->
+    <section id="sandboxView" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- Left & Center: Canvas + Top Preset/Layer Controls -->
+      <div class="lg:col-span-8 space-y-3 min-w-0">
+        <!-- Preset & Layer Controls Bar -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <!-- Presets -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-xs text-[var(--muted-foreground)] mr-1">体验预设:</span>
+            <button data-preset="prism_resonance" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">分光共振塔</button>
+            <button data-preset="wdm_fiber" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">地下光缆复用</button>
+            <button data-preset="antiphase_gate" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">反相光学非门</button>
+            <button data-preset="empty" class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer transition">清空</button>
+          </div>
+
+          <!-- Layer Switcher + X-Ray -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-xs text-[var(--muted-foreground)]">编辑层:</span>
+            <button data-layer="0" class="layer-btn px-2 py-1 rounded-md text-xs border border-[var(--border)] cursor-pointer transition">L0 地下光缆</button>
+            <button data-layer="1" class="layer-btn active px-2 py-1 rounded-md text-xs border border-[var(--border)] cursor-pointer transition">L1 地面主层</button>
+            <button data-layer="2" class="layer-btn px-2 py-1 rounded-md text-xs border border-[var(--border)] cursor-pointer transition">L2 空中光塔</button>
+            <label class="flex items-center gap-1.5 text-xs ml-1 pl-2 border-l border-[var(--border)] cursor-pointer select-none">
+              <input id="xrayToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>透视剖面</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2.5D Isometric Canvas Container -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 relative overflow-hidden">
+          <div class="flex items-center justify-between px-1 pb-1.5 text-xs text-[var(--muted-foreground)] flex-wrap gap-2">
+            <span id="statusBanner">左键放置/旋转元件 · 右键清除 · 快捷键 1-3 切换楼层 · R 旋转朝向</span>
+            <div class="flex items-center gap-3 font-mono tabular-nums">
+              <span id="statBeams">光束: 0</span>
+              <span id="statPower" class="font-semibold text-[var(--foreground)]">共振能量: 0</span>
+            </div>
+          </div>
+          <div class="w-full overflow-x-auto flex justify-center">
+            <canvas id="isoCanvas" width="760" height="460" class="rounded-lg border border-[var(--border)] max-w-full h-auto cursor-crosshair"></canvas>
+          </div>
+          <!-- Live Optical Legend -->
+          <div class="mt-2 px-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#f8fafc;border:1px solid #94a3b8"></span>复合白光(可分光)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#ef4444"></span>炽焰红(爆发)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#22c55e"></span>生命绿(追踪)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#38bdf8"></span>霜寒蓝(冰冻)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#c084fc"></span>以太紫(穿甲)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-4 h-0.5 inline-block border-t-2 border-dashed border-amber-400"></span>反相波(同频抵消)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar: Tool Palette + 1x1 Chip Forge & Library -->
+      <div class="lg:col-span-4 space-y-3 min-w-0">
+        <!-- Tool Palette -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">光学元件库</h2>
+            <button id="rotateDirBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              朝向: <span id="dirLabel" class="font-mono font-bold">东 →</span> (R)
+            </button>
+          </div>
+
+          <div id="toolGrid" class="grid grid-cols-2 gap-1.5">
+            <button data-tool="emitter" class="tool-btn active text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">☀ 魔晶光源</div>
+              <div class="text-xs text-[var(--muted-foreground)]">发射指定频段光束</div>
+            </button>
+            <button data-tool="mirror" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">⟋ 平面镜</div>
+              <div class="text-xs text-[var(--muted-foreground)]">45° 折射，再点翻转</div>
+            </button>
+            <button data-tool="prism" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">△ 分光棱镜</div>
+              <div class="text-xs text-[var(--muted-foreground)]">白光拆为红/绿/蓝</div>
+            </button>
+            <button data-tool="inverter" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">⊘ 反相晶格</div>
+              <div class="text-xs text-[var(--muted-foreground)]">反相干涉抵消(非门)</div>
+            </button>
+            <button data-tool="fiber" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">═ 魔导光缆</div>
+              <div class="text-xs text-[var(--muted-foreground)]">单线多频波分复用</div>
+            </button>
+            <button data-tool="lightwell" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">⇕ 垂直光井</div>
+              <div class="text-xs text-[var(--muted-foreground)]">贯通地下/地面/空中</div>
+            </button>
+            <button data-tool="resonator" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">❖ 共振反应炉</div>
+              <div class="text-xs text-[var(--muted-foreground)]">同频汇聚 2.5× 增幅</div>
+            </button>
+            <button data-tool="erase" class="tool-btn text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              <div class="text-xs font-semibold">✕ 拆除方块</div>
+              <div class="text-xs text-[var(--muted-foreground)]">也可右键直接拆除</div>
+            </button>
+          </div>
+
+          <!-- Emitter Spectrum Selector -->
+          <div id="spectrumPicker" class="pt-2 border-t border-[var(--border)] flex items-center justify-between gap-1 flex-wrap">
+            <span class="text-xs text-[var(--muted-foreground)]">光源频段:</span>
+            <div class="flex items-center gap-1">
+              <button data-spec="7" class="spec-btn px-2 py-0.5 rounded text-xs border border-[var(--primary)] bg-[var(--background)] cursor-pointer font-semibold">白光</button>
+              <button data-spec="1" class="spec-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#ef4444">红</button>
+              <button data-spec="2" class="spec-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#22c55e">绿</button>
+              <button data-spec="4" class="spec-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#38bdf8">蓝</button>
+              <button data-spec="8" class="spec-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#c084fc">紫</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1x1 Crystal Chip Forge & Inventory -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">1×1 晶体芯片封装台</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">把整套光学机器压缩成 1×1 方块 & 法杖核心</p>
+            </div>
+          </div>
+
+          <div class="flex gap-1.5">
+            <input id="chipNameInput" type="text" placeholder="命名你的芯片 (如: 棱镜三连核)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+            <button id="encapsulateBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0 hover:opacity-90 transition">
+              ◈ 烧录封装
+            </button>
+          </div>
+
+          <div id="chipList" class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MODE 2: ADVENTURE WAND ARENA ===================== -->
+    <section id="arenaView" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-8 space-y-3 min-w-0">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-[var(--muted-foreground)]">
+            <strong class="text-[var(--foreground)]">操作：</strong><code class="px-1 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">WASD / 方向键</code> 移动冒险者 · <strong class="text-[var(--foreground)]">点击画布</strong> 施放自定义芯片魔法（光束可经遗迹镜柱折射！）
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="arenaScore" class="text-xs font-mono font-bold">魔晶收集: 0</span>
+            <button id="respawnEnemiesBtn" class="px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              ↻ 刷新遗迹守卫
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 flex justify-center overflow-x-auto">
+          <canvas id="arenaCanvas" width="760" height="460" class="rounded-lg border border-[var(--border)] max-w-full h-auto cursor-crosshair"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-4 space-y-3 min-w-0">
+        <!-- Equipped Wand Panel -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">随身魔导法杖 · 芯片核心</h2>
+          <div id="equippedChipBox" class="p-2.5 rounded-lg border border-[var(--primary)] bg-[var(--background)] space-y-1.5"></div>
+          <div class="text-xs text-[var(--muted-foreground)] space-y-1 pt-1">
+            <div><strong class="text-[var(--foreground)]">遗迹机制提示：</strong></div>
+            <div>• <strong>远古护盾哨兵</strong>拥有紫色魔力护盾，普通攻击减伤 70%；用工坊里封装的<strong>【反相破盾】</strong>或<strong>【同频共振】</strong>芯片即可瞬间破盾！</div>
+            <div>• 场地中的<strong>银色遗迹镜柱</strong>可折射你的法术射线，实现绕墙打击。</div>
+          </div>
+        </div>
+
+        <!-- Switch Equipped Chip -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">点击切换法杖芯片</h2>
+            <button id="backToForgeBtn" class="text-xs text-[var(--link)] hover:underline cursor-pointer">+ 回工坊造新芯片</button>
+          </div>
+          <div id="arenaChipList" class="space-y-1.5 max-h-72 overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ===================== CORE OPTICAL CONSTANTS =====================
+    const GRID_W = 10;
+    const GRID_H = 10;
+    const LAYERS = 3; // 0: Underground Fiber, 1: Ground, 2: Aerial
+
+    const SPEC = {
+      NONE: 0,
+      RED: 1,
+      GREEN: 2,
+      BLUE: 4,
+      ETHER: 8,
+      WHITE: 7,
+    };
+    const SPEC_CHANNELS = [SPEC.RED, SPEC.GREEN, SPEC.BLUE, SPEC.ETHER];
+
+    const DIRS = [
+      { id: 0, name: '北 ↑', dx: 0, dy: -1 },
+      { id: 1, name: '东 →', dx: 1, dy: 0 },
+      { id: 2, name: '南 ↓', dx: 0, dy: 1 },
+      { id: 3, name: '西 ←', dx: -1, dy: 0 },
+    ];
+
+    function spectrumColor(mask) {
+      if (mask === SPEC.WHITE || (mask & 7) === 7) return '#f8fafc';
+      if (mask === (SPEC.RED | SPEC.BLUE)) return '#e879f9';
+      if (mask === (SPEC.RED | SPEC.GREEN)) return '#facc15';
+      if (mask === (SPEC.GREEN | SPEC.BLUE)) return '#2dd4bf';
+      if (mask & SPEC.ETHER) return '#c084fc';
+      if (mask & SPEC.RED) return '#f87171';
+      if (mask & SPEC.GREEN) return '#4ade80';
+      if (mask & SPEC.BLUE) return '#38bdf8';
+      return '#94a3b8';
+    }
+
+    function spectrumTags(mask) {
+      const tags = [];
+      if (mask === SPEC.WHITE) return ['白光全谱'];
+      if (mask & SPEC.RED) tags.push('炽焰红');
+      if (mask & SPEC.GREEN) tags.push('生命绿');
+      if (mask & SPEC.BLUE) tags.push('霜寒蓝');
+      if (mask & SPEC.ETHER) tags.push('以太紫');
+      return tags.length ? tags : ['无输出'];
+    }
+
+    function reflectSlash(d) { return [1, 0, 3, 2][d]; }     // `/`
+    function reflectBackslash(d) { return [3, 2, 1, 0][d]; } // `\`
+
+    // ===================== WORLD STATE =====================
+    let grid = [];
+    let activeLayer = 1;
+    let xrayMode = true;
+    let selectedTool = 'emitter';
+    let selectedDir = 1; // East
+    let selectedSpec = SPEC.WHITE;
+    let selectedChipId = null;
+    let hoverTile = null;
+
+    let chips = [
+      {
+        id: 1,
+        name: '霜焰共振核 (示例)',
+        spectrum: SPEC.RED | SPEC.BLUE,
+        power: 55,
+        scatter: 2,
+        resonance: true,
+        antiphase: false,
+      },
+      {
+        id: 2,
+        name: '反相破盾脉冲 (示例)',
+        spectrum: SPEC.ETHER | SPEC.RED,
+        power: 35,
+        scatter: 1,
+        resonance: false,
+        antiphase: true,
+      },
+      {
+        id: 3,
+        name: '棱镜三色齐射 (示例)',
+        spectrum: SPEC.WHITE,
+        power: 40,
+        scatter: 3,
+        resonance: false,
+        antiphase: false,
+      }
+    ];
+    let nextChipId = 4;
+    let equippedChipId = 1;
+
+    let solution = { segments: [], fiberSpectra: new Map(), resonators: new Map(), verticalLinks: [] };
+
+    function resetGrid() {
+      grid = [];
+      for (let z = 0; z < LAYERS; z++) {
+        const layer = [];
+        for (let y = 0; y < GRID_H; y++) {
+          const row = [];
+          for (let x = 0; x < GRID_W; x++) row.push(null);
+          layer.push(row);
+        }
+        grid.push(layer);
+      }
+    }
+
+    function setCell(x, y, z, block) {
+      if (x >= 0 && x < GRID_W && y >= 0 && y < GRID_H && z >= 0 && z < LAYERS) {
+        grid[z][y][x] = block;
+      }
+    }
+
+    function getCell(x, y, z) {
+      if (x >= 0 && x < GRID_W && y >= 0 && y < GRID_H && z >= 0 && z < LAYERS) {
+        return grid[z][y][x];
+      }
+      return { type: 'wall' };
+    }
+
+    function key3(x, y, z) { return `${x},${y},${z}`; }
+
+    // ===================== DETERMINISTIC OPTICAL & WDM SOLVER =====================
+    function solveOptics() {
+      const segments = [];
+      const fiberSpectra = new Map();
+      const resonators = new Map();
+      const verticalLinks = [];
+
+      // 1. Build connected WDM Fiber Networks (Graph Compilation!)
+      const visitedFiber = new Set();
+      const cellToNet = new Map();
+      const networks = [];
+
+      for (let z = 0; z < LAYERS; z++) {
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            const k = key3(x, y, z);
+            const b = grid[z][y][x];
+            if (!b || b.type !== 'fiber' || visitedFiber.has(k)) continue;
+            const netId = networks.length;
+            const net = { cells: [], channels: [null, null, null, null] };
+            const q = [{ x, y, z }];
+            visitedFiber.add(k);
+            while (q.length) {
+              const cur = q.shift();
+              const ck = key3(cur.x, cur.y, cur.z);
+              cellToNet.set(ck, netId);
+              net.cells.push(cur);
+              for (const d of DIRS) {
+                const nx = cur.x + d.dx, ny = cur.y + d.dy;
+                if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H) {
+                  const nb = grid[cur.z][ny][nx];
+                  const nk = key3(nx, ny, cur.z);
+                  if (nb && nb.type === 'fiber' && !visitedFiber.has(nk)) {
+                    visitedFiber.add(nk);
+                    q.push({ x: nx, y: ny, z: cur.z });
+                  }
+                }
+              }
+              for (const dz of [-1, 1]) {
+                const nz = cur.z + dz;
+                if (nz >= 0 && nz < LAYERS) {
+                  const nb = grid[nz][cur.y][cur.x];
+                  const nk = key3(cur.x, cur.y, nz);
+                  if (nb && nb.type === 'fiber' && !visitedFiber.has(nk)) {
+                    visitedFiber.add(nk);
+                    q.push({ x: cur.x, y: cur.y, z: nz });
+                  }
+                }
+              }
+            }
+            networks.push(net);
+          }
+        }
+      }
+
+      const rayQueue = [];
+      const visitedRays = new Map();
+      const resInputs = new Map();
+
+      function injectFiber(netId, spec, intensity, phase) {
+        const net = networks[netId];
+        SPEC_CHANNELS.forEach((ch, ci) => {
+          if (spec & ch) {
+            if (!net.channels[ci] || intensity > net.channels[ci].intensity) {
+              net.channels[ci] = { intensity, phase };
+            }
+          }
+        });
+      }
+
+      function addResInput(k, spec, intensity, phase) {
+        if (!resInputs.has(k)) {
+          resInputs.set(k, [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]);
+        }
+        const arr = resInputs.get(k);
+        SPEC_CHANNELS.forEach((ch, ci) => {
+          if (spec & ch) {
+            if (phase >= 0) {
+              arr[ci][0] += 1;
+              arr[ci][2] += intensity;
+            } else {
+              arr[ci][1] += 1;
+            }
+          }
+        });
+      }
+
+      // 2. Seed Emitters & Placed 1x1 Crystal Chips
+      for (let z = 0; z < LAYERS; z++) {
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            const b = grid[z][y][x];
+            if (!b) continue;
+            if (b.type === 'emitter') {
+              rayQueue.push({ x, y, z, dir: b.dir, spec: b.spec, intensity: 12, phase: 1, depth: 0 });
+            } else if (b.type === 'chip') {
+              const bp = chips.find(c => c.id === b.chipId);
+              if (bp && bp.spectrum) {
+                const ph = bp.antiphase ? -1 : 1;
+                const inten = Math.max(12, Math.min(40, Math.round(bp.power / 2)));
+                // Emits on cardinal facing + side ports if scatter > 1
+                const dirs = bp.scatter >= 3 ? [b.dir, (b.dir + 3) % 4, (b.dir + 1) % 4] :
+                             bp.scatter === 2 ? [b.dir, (b.dir + 1) % 4] : [b.dir];
+                for (const d of dirs) {
+                  rayQueue.push({ x, y, z, dir: d, spec: bp.spectrum, intensity: inten, phase: ph, depth: 0 });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Propagate rays & flush WDM fiber networks
+      for (let pass = 0; pass < 4; pass++) {
+        while (rayQueue.length) {
+          const r = rayQueue.shift();
+          if (r.depth > 48 || !r.spec || r.intensity <= 0) continue;
+          const rk = `${r.x},${r.y},${r.z},${r.dir},${r.spec},${r.phase}`;
+          if ((visitedRays.get(rk) || 0) >= r.intensity) continue;
+          visitedRays.set(rk, r.intensity);
+
+          const d = DIRS[r.dir];
+          let cx = r.x, cy = r.y;
+          let hit = false;
+
+          while (true) {
+            const nx = cx + d.dx, ny = cy + d.dy;
+            if (nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H) {
+              if (cx !== r.x || cy !== r.y) {
+                segments.push({ x1: r.x, y1: r.y, x2: cx, y2: cy, z: r.z, spec: r.spec, intensity: r.intensity, phase: r.phase });
+              }
+              break;
+            }
+            const blk = grid[r.z][ny][nx];
+            if (!blk) {
+              cx = nx; cy = ny;
+              continue;
+            }
+            hit = true;
+            segments.push({ x1: r.x, y1: r.y, x2: nx, y2: ny, z: r.z, spec: r.spec, intensity: r.intensity, phase: r.phase });
+
+            if (blk.type === 'mirror') {
+              const nd = blk.slash ? reflectSlash(r.dir) : reflectBackslash(r.dir);
+              rayQueue.push({ x: nx, y: ny, z: r.z, dir: nd, spec: r.spec, intensity: r.intensity, phase: r.phase, depth: r.depth + 1 });
+            } else if (blk.type === 'prism') {
+              if (r.spec === SPEC.WHITE) {
+                rayQueue.push({ x: nx, y: ny, z: r.z, dir: r.dir, spec: SPEC.RED, intensity: r.intensity, phase: r.phase, depth: r.depth + 1 });
+                rayQueue.push({ x: nx, y: ny, z: r.z, dir: (r.dir + 3) % 4, spec: SPEC.GREEN, intensity: r.intensity, phase: r.phase, depth: r.depth + 1 });
+                rayQueue.push({ x: nx, y: ny, z: r.z, dir: (r.dir + 1) % 4, spec: SPEC.BLUE, intensity: r.intensity, phase: r.phase, depth: r.depth + 1 });
+              } else {
+                rayQueue.push({ x: nx, y: ny, z: r.z, dir: r.dir, spec: r.spec, intensity: r.intensity, phase: r.phase, depth: r.depth + 1 });
+              }
+            } else if (blk.type === 'inverter') {
+              rayQueue.push({ x: nx, y: ny, z: r.z, dir: r.dir, spec: r.spec, intensity: r.intensity, phase: -r.phase, depth: r.depth + 1 });
+            } else if (blk.type === 'fiber') {
+              const netId = cellToNet.get(key3(nx, ny, r.z));
+              if (netId !== undefined) injectFiber(netId, r.spec, r.intensity, r.phase);
+            } else if (blk.type === 'lightwell') {
+              for (let tz = 0; tz < LAYERS; tz++) {
+                if (tz === r.z) continue;
+                const tb = grid[tz][ny][nx];
+                if (!tb) continue;
+                if (tb.type === 'lightwell') {
+                  verticalLinks.push({ x: nx, y: ny, z1: r.z, z2: tz, spec: r.spec, phase: r.phase });
+                  rayQueue.push({ x: nx, y: ny, z: tz, dir: r.dir, spec: r.spec, intensity: r.intensity, phase: r.phase, depth: r.depth + 1 });
+                } else if (tb.type === 'fiber') {
+                  verticalLinks.push({ x: nx, y: ny, z1: r.z, z2: tz, spec: r.spec, phase: r.phase });
+                  const netId = cellToNet.get(key3(nx, ny, tz));
+                  if (netId !== undefined) injectFiber(netId, r.spec, r.intensity, r.phase);
+                }
+              }
+            } else if (blk.type === 'resonator') {
+              addResInput(key3(nx, ny, r.z), r.spec, r.intensity, r.phase);
+            }
+            break;
+          }
+          if (!hit && cx === r.x && cy === r.y) {
+            // Immediate edge emitter
+          }
+        }
+
+        // Flush WDM fiber networks
+        let anyEmitted = false;
+        networks.forEach((net) => {
+          let mask = 0;
+          SPEC_CHANNELS.forEach((ch, ci) => { if (net.channels[ci]) mask |= ch; });
+          if (!mask) return;
+          for (const c of net.cells) {
+            fiberSpectra.set(key3(c.x, c.y, c.z), mask);
+            // Relay vertically to Lightwells above/below
+            for (const dz of [-1, 1]) {
+              const nz = c.z + dz;
+              if (nz < 0 || nz >= LAYERS) continue;
+              const vb = grid[nz][c.y][c.x];
+              if (vb && vb.type === 'lightwell') {
+                verticalLinks.push({ x: c.x, y: c.y, z1: c.z, z2: nz, spec: mask, phase: 1 });
+                SPEC_CHANNELS.forEach((ch, ci) => {
+                  const info = net.channels[ci];
+                  if (!info) return;
+                  for (const d of DIRS) {
+                    const tx = c.x + d.dx, ty = c.y + d.dy;
+                    if (tx >= 0 && tx < GRID_W && ty >= 0 && ty < GRID_H) {
+                      const rk = `${c.x},${c.y},${nz},${d.id},${ch},${info.phase}`;
+                      if (!visitedRays.has(rk)) {
+                        rayQueue.push({ x: c.x, y: c.y, z: nz, dir: d.id, spec: ch, intensity: info.intensity, phase: info.phase, depth: 1 });
+                        anyEmitted = true;
+                      }
+                    }
+                  }
+                });
+              }
+            }
+            // Also directly feed adjacent Resonators on same layer
+            for (const d of DIRS) {
+              const tx = c.x + d.dx, ty = c.y + d.dy;
+              if (tx >= 0 && tx < GRID_W && ty >= 0 && ty < GRID_H) {
+                const nb = grid[c.z][ty][tx];
+                if (nb && nb.type === 'resonator') {
+                  SPEC_CHANNELS.forEach((ch, ci) => {
+                    const info = net.channels[ci];
+                    if (!info) return;
+                    const rk = `${c.x},${c.y},${c.z},${d.id},${ch},${info.phase}`;
+                    if (!visitedRays.has(rk)) {
+                      rayQueue.push({ x: c.x, y: c.y, z: c.z, dir: d.id, spec: ch, intensity: info.intensity, phase: info.phase, depth: 1 });
+                      anyEmitted = true;
+                    }
+                  });
+                }
+              }
+            }
+          }
+        });
+        if (!anyEmitted) break;
+      }
+
+      // 4. Evaluate Resonators (Resonance 2.5x vs Anti-Phase Cancellation)
+      let totalWorldPower = 0;
+      resInputs.forEach((arr, k) => {
+        let activeSpec = 0;
+        let power = 0;
+        let resonating = false;
+        let cancelled = false;
+        SPEC_CHANNELS.forEach((ch, ci) => {
+          const [posCnt, negCnt, posPow] = arr[ci];
+          if (posCnt > 0 && negCnt > 0) {
+            cancelled = true;
+            return;
+          }
+          if (posCnt >= 2) {
+            activeSpec |= ch;
+            resonating = true;
+            power += Math.round(posPow * 2.5);
+          } else if (posCnt === 1) {
+            activeSpec |= ch;
+            power += posPow;
+          }
+        });
+        totalWorldPower += power;
+        resonators.set(k, { activeSpec, power, resonating, cancelled });
+      });
+
+      solution = { segments, fiberSpectra, resonators, verticalLinks };
+      document.getElementById('statBeams').textContent = `光束段: ${segments.length}`;
+      document.getElementById('statPower').textContent = `共振能量: ${totalWorldPower}`;
+    }
+
+    // ===================== PRESETS =====================
+    function loadPreset(name) {
+      resetGrid();
+      if (name === 'prism_resonance') {
+        // White light hits Prism -> splits R (East), G (North), B (South)
+        // Red goes straight to Resonator at (7,4,1)
+        // Green reflects East -> hits second Mirror -> reflects South into Resonator at (7,4,1)
+        // A second Red Emitter goes down via Lightwell into Underground L0 Fiber -> surfaces via Lightwell -> Resonates with Red!
+        setCell(1, 4, 1, { type: 'emitter', dir: 1, spec: SPEC.WHITE });
+        setCell(4, 4, 1, { type: 'prism' });
+        setCell(4, 1, 1, { type: 'mirror', slash: true });   // North -> East
+        setCell(7, 1, 1, { type: 'mirror', slash: false });  // East -> South
+        setCell(4, 7, 1, { type: 'mirror', slash: false });  // South -> East
+        setCell(7, 7, 1, { type: 'mirror', slash: true });   // East -> North
+        setCell(7, 4, 1, { type: 'resonator' });
+
+        // Underground L0 WDM Red boost feeding up into (7,4,1) via Lightwell at (8,4)
+        setCell(1, 8, 0, { type: 'emitter', dir: 1, spec: SPEC.RED });
+        for (let x = 2; x <= 8; x++) setCell(x, 8, 0, { type: 'fiber' });
+        for (let y = 4; y <= 7; y++) setCell(8, y, 0, { type: 'fiber' });
+        setCell(8, 4, 1, { type: 'lightwell' });
+        activeLayer = 1;
+        xrayMode = true;
+      } else if (name === 'wdm_fiber') {
+        // Three different colors fed into ONE single underground L0 WDM fiber cable!
+        setCell(1, 2, 0, { type: 'emitter', dir: 1, spec: SPEC.RED });
+        setCell(1, 4, 0, { type: 'emitter', dir: 1, spec: SPEC.GREEN });
+        setCell(1, 6, 0, { type: 'emitter', dir: 1, spec: SPEC.BLUE });
+        for (let y = 2; y <= 6; y++) setCell(2, y, 0, { type: 'fiber' });
+        for (let x = 3; x <= 7; x++) setCell(x, 4, 0, { type: 'fiber' });
+        // Surfaces at (7,4,1) via Lightwell -> powers 3 clean surface resonators!
+        setCell(7, 4, 1, { type: 'lightwell' });
+        setCell(7, 2, 1, { type: 'resonator' });
+        setCell(9, 4, 1, { type: 'resonator' });
+        setCell(7, 6, 1, { type: 'resonator' });
+        activeLayer = 0;
+        xrayMode = true;
+      } else if (name === 'antiphase_gate') {
+        // Optical NOT gate: Main Red beam from West; Control Red beam from North goes through Phase Inverter!
+        setCell(1, 5, 1, { type: 'emitter', dir: 1, spec: SPEC.RED });
+        setCell(5, 5, 1, { type: 'resonator' });
+        setCell(2, 1, 1, { type: 'emitter', dir: 1, spec: SPEC.RED });
+        setCell(5, 1, 1, { type: 'mirror', slash: false }); // Click this mirror to toggle the NOT gate!
+        setCell(5, 3, 1, { type: 'inverter' });
+        activeLayer = 1;
+        xrayMode = false;
+      }
+      document.getElementById('xrayToggle').checked = xrayMode;
+      syncLayerButtons();
+      solveOptics();
+    }
+
+    // ===================== 2.5D ISOMETRIC RENDERER =====================
+    const isoCanvas = document.getElementById('isoCanvas');
+    const isoCtx = isoCanvas.getContext('2d');
+    const TW = 54;
+    const TH = 27;
+    const LZ = 34;
+    const ORIGIN_X = isoCanvas.width / 2;
+    const ORIGIN_Y = 148;
+
+    function isoProject(x, y, z) {
+      return {
+        sx: ORIGIN_X + (x - y) * (TW / 2),
+        sy: ORIGIN_Y + (x + y) * (TH / 2) - z * LZ,
+      };
+    }
+
+    function isoUnproject(mx, my, z) {
+      const dx = mx - ORIGIN_X;
+      const dy = my + z * LZ - ORIGIN_Y;
+      const fx = (dx / (TW / 2) + dy / (TH / 2)) / 2;
+      const fy = (dy / (TH / 2) - dx / (TW / 2)) / 2;
+      const tx = Math.floor(fx);
+      const ty = Math.floor(fy);
+      if (tx >= 0 && tx < GRID_W && ty >= 0 && ty < GRID_H) return { x: tx, y: ty };
+      return null;
+    }
+
+    function isLightTheme() {
+      return document.documentElement.classList.contains('light');
+    }
+
+    function drawDiamond(ctx, sx, sy, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + TW / 2, sy + TH / 2);
+      ctx.lineTo(sx, sy + TH);
+      ctx.lineTo(sx - TW / 2, sy + TH / 2);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+
+    function drawIsoBlock(ctx, sx, sy, h, topCol, leftCol, rightCol, strokeCol) {
+      // Top face
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - h);
+      ctx.lineTo(sx + TW / 2, sy + TH / 2 - h);
+      ctx.lineTo(sx, sy + TH - h);
+      ctx.lineTo(sx - TW / 2, sy + TH / 2 - h);
+      ctx.closePath();
+      ctx.fillStyle = topCol;
+      ctx.fill();
+      if (strokeCol) { ctx.strokeStyle = strokeCol; ctx.lineWidth = 1; ctx.stroke(); }
+
+      // Left face
+      ctx.beginPath();
+      ctx.moveTo(sx - TW / 2, sy + TH / 2 - h);
+      ctx.lineTo(sx, sy + TH - h);
+      ctx.lineTo(sx, sy + TH);
+      ctx.lineTo(sx - TW / 2, sy + TH / 2);
+      ctx.closePath();
+      ctx.fillStyle = leftCol;
+      ctx.fill();
+      if (strokeCol) { ctx.stroke(); }
+
+      // Right face
+      ctx.beginPath();
+      ctx.moveTo(sx + TW / 2, sy + TH / 2 - h);
+      ctx.lineTo(sx, sy + TH - h);
+      ctx.lineTo(sx, sy + TH);
+      ctx.lineTo(sx + TW / 2, sy + TH / 2);
+      ctx.closePath();
+      ctx.fillStyle = rightCol;
+      ctx.fill();
+      if (strokeCol) { ctx.stroke(); }
+    }
+
+    let animTime = 0;
+
+    function drawSandbox(now) {
+      animTime = now * 0.001;
+      const light = isLightTheme();
+      const ctx = isoCtx;
+
+      // Backdrop (deep arcane twilight in dark mode, clean drafting slate in light mode)
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, isoCanvas.height);
+      if (light) {
+        bgGrad.addColorStop(0, '#1e293b');
+        bgGrad.addColorStop(1, '#0f172a');
+      } else {
+        bgGrad.addColorStop(0, '#0b1020');
+        bgGrad.addColorStop(1, '#060913');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, isoCanvas.width, isoCanvas.height);
+
+      // Subtle layer badge inside canvas
+      const layerNames = ['L0 地下暗网层 (光缆专用)', 'L1 地面魔导层 (主工作面)', 'L2 空中光塔层 (远距中继)'];
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(`当前层: ${layerNames[activeLayer]}${xrayMode ? '  [X-Ray 透视开启]' : ''}`, 14, 22);
+
+      // Render layers bottom-up (0 -> 1 -> 2)
+      for (let z = 0; z < LAYERS; z++) {
+        const isCurrent = (z === activeLayer);
+        const isAbove = (z > activeLayer);
+        if (isAbove && !xrayMode) continue;
+
+        ctx.save();
+        if (isAbove) ctx.globalAlpha = 0.22;
+        else if (!isCurrent) ctx.globalAlpha = xrayMode ? 0.55 : 0.25;
+        else ctx.globalAlpha = 1.0;
+
+        // 1. Draw floor grid for this layer
+        for (let y = 0; y < GRID_H; y++) {
+          for (let x = 0; x < GRID_W; x++) {
+            const p = isoProject(x, y, z);
+            const checker = (x + y) % 2 === 0;
+            let fill = null;
+            let stroke = 'rgba(148,163,184,0.12)';
+            if (isCurrent) {
+              if (z === 0) fill = checker ? 'rgba(30,41,59,0.75)' : 'rgba(23,33,49,0.75)';
+              else if (z === 1) fill = checker ? 'rgba(30,41,59,0.68)' : 'rgba(36,49,68,0.68)';
+              else fill = checker ? 'rgba(56,189,248,0.08)' : 'rgba(56,189,248,0.04)';
+              stroke = z === 2 ? 'rgba(56,189,248,0.22)' : 'rgba(148,163,184,0.20)';
+            } else if (z === 0 && xrayMode) {
+              fill = 'rgba(15,23,42,0.35)';
+              stroke = 'rgba(100,116,139,0.12)';
+            }
+            if (fill || isCurrent) drawDiamond(ctx, p.sx, p.sy, fill, stroke);
+          }
+        }
+
+        // Hover cursor on active layer
+        if (isCurrent && hoverTile) {
+          const hp = isoProject(hoverTile.x, hoverTile.y, z);
+          drawDiamond(ctx, hp.sx, hp.sy, 'rgba(56,189,248,0.22)', '#38bdf8');
+        }
+
+        // 2. Draw vertical lightwell pillars originating/passing this layer
+        for (const vl of solution.verticalLinks) {
+          if (Math.min(vl.z1, vl.z2) === z) {
+            const p1 = isoProject(vl.x, vl.y, vl.z1);
+            const p2 = isoProject(vl.x, vl.y, vl.z2);
+            const col = spectrumColor(vl.spec);
+            ctx.save();
+            ctx.strokeStyle = col;
+            ctx.shadowColor = col;
+            ctx.shadowBlur = 14;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(p1.sx, p1.sy + TH / 2 - 6);
+            ctx.lineTo(p2.sx, p2.sy + TH / 2 - 6);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 3. Draw blocks back-to-front (painter's order: x + y ascending)
+        for (let sum = 0; sum <= (GRID_W - 1) + (GRID_H - 1); sum++) {
+          for (let x = 0; x < GRID_W; x++) {
+            const y = sum - x;
+            if (y < 0 || y >= GRID_H) continue;
+            const b = grid[z][y][x];
+            if (!b) continue;
+            drawBlockAt(ctx, x, y, z, b);
+          }
+        }
+
+        // 4. Draw horizontal optical beams on this layer (with flowing photon particles!)
+        for (const seg of solution.segments) {
+          if (seg.z !== z) continue;
+          const p1 = isoProject(seg.x1, seg.y1, z);
+          const p2 = isoProject(seg.x2, seg.y2, z);
+          const yOff = TH / 2 - 10;
+          const col = spectrumColor(seg.spec);
+
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 12;
+          ctx.lineWidth = seg.intensity >= 20 ? 4.5 : 3;
+          if (seg.phase < 0) {
+            ctx.setLineDash([6, 5]);
+            ctx.lineDashOffset = -animTime * 42;
+          }
+          ctx.beginPath();
+          ctx.moveTo(p1.sx, p1.sy + yOff);
+          ctx.lineTo(p2.sx, p2.sy + yOff);
+          ctx.stroke();
+
+          // Core bright filament
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha *= 0.7;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(p1.sx, p1.sy + yOff);
+          ctx.lineTo(p2.sx, p2.sy + yOff);
+          ctx.stroke();
+
+          // Flowing photon dot
+          const t = (animTime * 1.4) % 1;
+          const px = p1.sx + (p2.sx - p1.sx) * t;
+          const py = p1.sy + yOff + (p2.sy - p1.sy) * t;
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.95;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawBlockAt(ctx, x, y, z, b) {
+      const { sx, sy } = isoProject(x, y, z);
+      const k = key3(x, y, z);
+
+      if (b.type === 'emitter') {
+        const col = spectrumColor(b.spec);
+        drawIsoBlock(ctx, sx, sy, 16, '#334155', '#1e293b', '#0f172a', '#64748b');
+        // Glowing crystal core
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(sx, sy + TH / 2 - 16, 6, 0, Math.PI * 2);
+        ctx.fill();
+        // Direction indicator arrow
+        const d = DIRS[b.dir];
+        const tip = isoProject(x + d.dx * 0.42, y + d.dy * 0.42, z);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + TH / 2 - 16);
+        ctx.lineTo(tip.sx, tip.sy + TH / 2 - 16);
+        ctx.stroke();
+        ctx.restore();
+      } else if (b.type === 'mirror') {
+        drawIsoBlock(ctx, sx, sy, 6, '#334155', '#1e293b', '#0f172a', '#475569');
+        // Reflective silver blade
+        ctx.save();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        if (b.slash) {
+          // `/` mirror runs SW to NE in grid -> horizontal-ish in iso!
+          const a = isoProject(x - 0.35, y + 0.35, z);
+          const c = isoProject(x + 0.35, y - 0.35, z);
+          ctx.moveTo(a.sx, a.sy + TH / 2 - 14);
+          ctx.lineTo(c.sx, c.sy + TH / 2 - 14);
+        } else {
+          // `\` mirror runs NW to SE in grid -> vertical-ish in iso!
+          const a = isoProject(x - 0.35, y - 0.35, z);
+          const c = isoProject(x + 0.35, y + 0.35, z);
+          ctx.moveTo(a.sx, a.sy + TH / 2 - 14);
+          ctx.lineTo(c.sx, c.sy + TH / 2 - 14);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (b.type === 'prism') {
+        drawIsoBlock(ctx, sx, sy, 8, '#1e293b', '#0f172a', '#0f172a', '#64748b');
+        // Rainbow translucent pyramid
+        ctx.save();
+        const grad = ctx.createLinearGradient(sx - 12, sy - 20, sx + 12, sy + 6);
+        grad.addColorStop(0, 'rgba(239,68,68,0.85)');
+        grad.addColorStop(0.5, 'rgba(34,197,94,0.85)');
+        grad.addColorStop(1, 'rgba(56,189,248,0.85)');
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + TH / 2 - 26);
+        ctx.lineTo(sx + 13, sy + TH / 2 - 6);
+        ctx.lineTo(sx - 13, sy + TH / 2 - 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (b.type === 'inverter') {
+        drawIsoBlock(ctx, sx, sy, 14, '#3b0764', '#2e1065', '#1e1b4b', '#a855f7');
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('⊘', sx, sy + TH / 2 - 11);
+      } else if (b.type === 'fiber') {
+        const activeMask = solution.fiberSpectra.get(k) || 0;
+        const col = activeMask ? spectrumColor(activeMask) : '#475569';
+        // Draw cable node + connections to adjacent fibers
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = activeMask ? 5 : 4;
+        if (activeMask) { ctx.shadowColor = col; ctx.shadowBlur = 10; }
+        for (const d of DIRS) {
+          const nx = x + d.dx, ny = y + d.dy;
+          const nb = getCell(nx, ny, z);
+          if (nb && (nb.type === 'fiber' || nb.type === 'resonator' || nb.type === 'lightwell')) {
+            const np = isoProject(x + d.dx * 0.5, y + d.dy * 0.5, z);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + TH / 2 - 4);
+            ctx.lineTo(np.sx, np.sy + TH / 2 - 4);
+            ctx.stroke();
+          }
+        }
+        // Center WDM multi-channel ring
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(sx, sy + TH / 2 - 4, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Show tiny multi-color dots inside when carrying multiple WDM channels!
+        if (activeMask) {
+          let offset = -4;
+          SPEC_CHANNELS.forEach(ch => {
+            if (activeMask & ch) {
+              ctx.fillStyle = spectrumColor(ch);
+              ctx.fillRect(sx + offset, sy + TH / 2 - 6, 3, 3);
+              offset += 3;
+            }
+          });
+        }
+        ctx.restore();
+      } else if (b.type === 'lightwell') {
+        drawIsoBlock(ctx, sx, sy, 10, '#0f172a', '#1e293b', '#020617', '#38bdf8');
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + TH / 2 - 10, 9, 4.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (b.type === 'resonator') {
+        const st = solution.resonators.get(k);
+        const active = st && st.power > 0;
+        const col = active ? spectrumColor(st.activeSpec) : '#475569';
+        drawIsoBlock(ctx, sx, sy, 18, active ? '#1e293b' : '#1f2937', '#0f172a', '#020617', active ? col : '#475569');
+        ctx.save();
+        if (st && st.resonating) {
+          // Pulsing resonance shockwave!
+          const pulse = 10 + Math.sin(animTime * 6) * 4;
+          ctx.strokeStyle = '#facc15';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 16;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + TH / 2 - 18, pulse + 6, pulse * 0.55, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = active ? col : '#334155';
+        if (active) { ctx.shadowColor = col; ctx.shadowBlur = 14; }
+        ctx.beginPath();
+        ctx.arc(sx, sy + TH / 2 - 18, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Status text above Resonator
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        if (st && st.cancelled && !active) {
+          ctx.fillStyle = '#facc15';
+          ctx.fillText('反相抵消!', sx, sy - 22);
+        } else if (st && st.resonating) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillText(`共振 ${st.power}⚡`, sx, sy - 22);
+        } else if (active) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText(`${st.power}⚡`, sx, sy - 22);
+        }
+        ctx.restore();
+      } else if (b.type === 'chip') {
+        const bp = chips.find(c => c.id === b.chipId);
+        const col = bp ? spectrumColor(bp.spectrum) : '#38bdf8';
+        drawIsoBlock(ctx, sx, sy, 18, '#172554', '#1e1b4b', '#0f172a', col);
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 14;
+        ctx.fillRect(sx - 5, sy + TH / 2 - 23, 10, 10);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('IC', sx, sy + TH / 2 - 15);
+        ctx.restore();
+      }
+    }
+
+    // ===================== SANDBOX INTERACTION =====================
+    function getCanvasCoords(canvas, e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (canvas.width / rect.width),
+        y: (e.clientY - rect.top) * (canvas.height / rect.height),
+      };
+    }
+
+    isoCanvas.addEventListener('mousemove', (e) => {
+      const pt = getCanvasCoords(isoCanvas, e);
+      hoverTile = isoUnproject(pt.x, pt.y, activeLayer);
+    });
+    isoCanvas.addEventListener('mouseleave', () => { hoverTile = null; });
+    isoCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    isoCanvas.addEventListener('mousedown', (e) => {
+      const pt = getCanvasCoords(isoCanvas, e);
+      const tile = isoUnproject(pt.x, pt.y, activeLayer);
+      if (!tile) return;
+
+      if (e.button === 2 || selectedTool === 'erase') {
+        setCell(tile.x, tile.y, activeLayer, null);
+        solveOptics();
+        return;
+      }
+
+      const existing = getCell(tile.x, tile.y, activeLayer);
+
+      // Quick-flip mirror or rotate emitter if clicking on same block type
+      if (existing && existing.type === 'mirror' && (selectedTool === 'mirror' || e.shiftKey)) {
+        existing.slash = !existing.slash;
+        solveOptics();
+        return;
+      }
+      if (existing && existing.type === 'emitter' && selectedTool === 'emitter') {
+        existing.dir = (existing.dir + 1) % 4;
+        existing.spec = selectedSpec;
+        solveOptics();
+        return;
+      }
+
+      if (selectedTool === 'emitter') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'emitter', dir: selectedDir, spec: selectedSpec });
+      } else if (selectedTool === 'mirror') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'mirror', slash: true });
+      } else if (selectedTool === 'prism') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'prism' });
+      } else if (selectedTool === 'inverter') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'inverter' });
+      } else if (selectedTool === 'fiber') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'fiber' });
+      } else if (selectedTool === 'lightwell') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'lightwell' });
+      } else if (selectedTool === 'resonator') {
+        setCell(tile.x, tile.y, activeLayer, { type: 'resonator' });
+      } else if (selectedTool === 'chip' && selectedChipId) {
+        setCell(tile.x, tile.y, activeLayer, { type: 'chip', chipId: selectedChipId, dir: selectedDir });
+      }
+      solveOptics();
+    });
+
+    // ===================== 1x1 CRYSTAL CHIP ENCAPSULATION =====================
+    function encapsulateCurrentCircuit() {
+      solveOptics();
+      let combinedSpec = 0;
+      let totalPower = 0;
+      let resonance = false;
+      let antiphase = false;
+
+      solution.resonators.forEach((r) => {
+        combinedSpec |= r.activeSpec;
+        totalPower += r.power;
+        if (r.resonating) resonance = true;
+        if (r.cancelled) antiphase = true;
+      });
+
+      if (!combinedSpec) {
+        for (const seg of solution.segments) {
+          combinedSpec |= seg.spec;
+          totalPower = Math.max(totalPower, seg.intensity);
+          if (seg.phase < 0) antiphase = true;
+        }
+      } else {
+        for (const seg of solution.segments) {
+          if (seg.phase < 0) antiphase = true;
+        }
+      }
+
+      if (!combinedSpec) {
+        alert('当前画布还没有活跃的光路！请先放置至少一个魔晶光源，或点击顶部预设体验。');
+        return;
+      }
+
+      let channelCount = 0;
+      SPEC_CHANNELS.forEach(ch => { if (combinedSpec & ch) channelCount++; });
+
+      const nameInput = document.getElementById('chipNameInput');
+      const customName = nameInput.value.trim() || `自制晶体核 #${nextChipId}`;
+      const newChip = {
+        id: nextChipId++,
+        name: customName,
+        spectrum: combinedSpec,
+        power: Math.max(18, Math.min(120, totalPower)),
+        scatter: Math.min(3, Math.max(1, channelCount)),
+        resonance,
+        antiphase,
+      };
+      chips.unshift(newChip);
+      equippedChipId = newChip.id;
+      selectedChipId = newChip.id;
+      nameInput.value = '';
+      renderChipLists();
+
+      // Flash status banner
+      const banner = document.getElementById('statusBanner');
+      banner.textContent = `✦ 已成功封装 1×1 芯片【${newChip.name}】！可点击芯片放回地面，或前往“法杖试炼场”实战测试！`;
+    }
+
+    function renderChipLists() {
+      const list = document.getElementById('chipList');
+      const arenaList = document.getElementById('arenaChipList');
+      list.innerHTML = '';
+      arenaList.innerHTML = '';
+
+      chips.forEach((chip) => {
+        const col = spectrumColor(chip.spectrum);
+        const badges = [
+          ...spectrumTags(chip.spectrum),
+          chip.scatter > 1 ? `${chip.scatter}路散射` : null,
+          chip.resonance ? '⚡2.5×共振' : null,
+          chip.antiphase ? '⊘反相破盾' : null,
+        ].filter(Boolean);
+
+        // Sandbox list item
+        const card = document.createElement('div');
+        card.className = `chip-card p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] space-y-1.5 ${selectedTool === 'chip' && selectedChipId === chip.id ? 'active' : ''}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-3 h-3 rounded-sm shrink-0" style="background:${col};box-shadow:0 0 6px ${col}"></span>
+              <span class="text-xs font-semibold truncate">${chip.name}</span>
+            </div>
+            <span class="text-xs font-mono text-[var(--muted-foreground)] shrink-0">威力 ${chip.power}</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            ${badges.map(b => `<span class="text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">${b}</span>`).join('')}
+          </div>
+          <div class="flex gap-1.5 pt-0.5">
+            <button data-place="${chip.id}" class="flex-1 text-xs py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer">作为1×1方块放置</button>
+            <button data-equip="${chip.id}" class="flex-1 text-xs py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">装入法杖试射 →</button>
+          </div>
+        `;
+        list.appendChild(card);
+
+        // Arena list item
+        const acard = document.createElement('button');
+        acard.className = `w-full text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer space-y-1 ${equippedChipId === chip.id ? 'border-[var(--primary)] ring-1 ring-[var(--primary)]' : ''}`;
+        acard.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${col}"></span>
+              ${chip.name}
+            </span>
+            <span class="text-xs font-mono">${equippedChipId === chip.id ? '已装备' : `威力 ${chip.power}`}</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)]">${badges.join(' · ')}</div>
+        `;
+        acard.onclick = () => {
+          equippedChipId = chip.id;
+          renderChipLists();
+        };
+        arenaList.appendChild(acard);
+      });
+
+      list.querySelectorAll('[data-place]').forEach(btn => {
+        btn.onclick = () => {
+          selectedChipId = Number(btn.dataset.place);
+          selectedTool = 'chip';
+          document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+          renderChipLists();
+          document.getElementById('statusBanner').textContent = '当前画笔：1×1 自定义晶体芯片（点击网格直接放置，R 旋转发射口）';
+        };
+      });
+
+      list.querySelectorAll('[data-equip]').forEach(btn => {
+        btn.onclick = () => {
+          equippedChipId = Number(btn.dataset.equip);
+          renderChipLists();
+          switchMode('arena');
+        };
+      });
+
+      renderEquippedChipBox();
+    }
+
+    function renderEquippedChipBox() {
+      const box = document.getElementById('equippedChipBox');
+      const chip = chips.find(c => c.id === equippedChipId) || chips[0];
+      if (!chip) return;
+      const col = spectrumColor(chip.spectrum);
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-4 rounded-sm" style="background:${col};box-shadow:0 0 8px ${col}"></span>
+            <span class="text-sm font-bold">${chip.name}</span>
+          </div>
+          <span class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">法强 ${chip.power}</span>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)]">
+          光谱：${spectrumTags(chip.spectrum).join(' + ')} ｜ 弹道：${chip.scatter} 路 ｜
+          ${chip.resonance ? '⚡超载共振穿透' : '标准光束'} ｜
+          ${chip.antiphase ? '⊘附带反相破盾波' : '无破盾特效'}
+        </div>
+      `;
+    }
+
+    // ===================== MODE 2: ADVENTURE WAND ARENA =====================
+    const arenaCanvas = document.getElementById('arenaCanvas');
+    const arenaCtx = arenaCanvas.getContext('2d');
+    const keys = {};
+    let shardScore = 0;
+
+    const player = { x: 160, y: 230, speed: 3.2, cooldown: 0 };
+    const pillars = [
+      { x: 370, y: 120, r: 22 },
+      { x: 370, y: 340, r: 22 },
+    ];
+    let enemies = [];
+    let projectiles = [];
+    let particles = [];
+
+    function spawnArenaEnemies() {
+      enemies = [
+        { x: 560, y: 135, vx: 0, vy: 0.7, hp: 100, maxHp: 100, shield: 0, maxShield: 0, kind: 'slime', name: '晶化史莱姆', slow: 0, r: 18 },
+        { x: 610, y: 240, vx: 0, vy: -0.5, hp: 140, maxHp: 140, shield: 80, maxShield: 80, kind: 'sentinel', name: '远古护盾哨兵', slow: 0, r: 22 },
+        { x: 550, y: 345, vx: 0, vy: 0.6, hp: 100, maxHp: 100, shield: 0, maxShield: 0, kind: 'slime', name: '晶化史莱姆', slow: 0, r: 18 },
+      ];
+    }
+
+    function spawnBurst(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1 + Math.random() * 3;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 22 + Math.random() * 14, color });
+      }
+    }
+
+    function castWandSpell(tx, ty) {
+      const chip = chips.find(c => c.id === equippedChipId) || chips[0];
+      if (!chip) return;
+      const baseAngle = Math.atan2(ty - player.y, tx - player.x);
+      const count = chip.scatter;
+      const spread = 0.22;
+
+      for (let i = 0; i < count; i++) {
+        const offset = (i - (count - 1) / 2) * spread;
+        const ang = baseAngle + offset;
+        const speed = chip.resonance ? 9.5 : 7.0;
+        let col = spectrumColor(chip.spectrum);
+        if (chip.spectrum === SPEC.WHITE && count === 3) {
+          col = ['#f87171', '#4ade80', '#38bdf8'][i];
+        }
+        projectiles.push({
+          x: player.x,
+          y: player.y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          dmg: Math.round(chip.power * (chip.resonance ? 0.8 : 0.55)),
+          color: col,
+          spectrum: chip.spectrum,
+          resonance: chip.resonance,
+          antiphase: chip.antiphase,
+          bounces: 2,
+          life: 110,
+        });
+      }
+      spawnBurst(player.x, player.y, spectrumColor(chip.spectrum), 6);
+    }
+
+    arenaCanvas.addEventListener('mousedown', (e) => {
+      const pt = getCanvasCoords(arenaCanvas, e);
+      castWandSpell(pt.x, pt.y);
+    });
+
+    function updateAndDrawArena() {
+      const ctx = arenaCtx;
+      // Move player
+      let mx = 0, my = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (mx || my) {
+        const len = Math.hypot(mx, my);
+        player.x = Math.max(30, Math.min(arenaCanvas.width - 30, player.x + (mx / len) * player.speed));
+        player.y = Math.max(30, Math.min(arenaCanvas.height - 30, player.y + (my / len) * player.speed));
+      }
+
+      // Draw 2.5D Ruin Floor
+      ctx.fillStyle = '#0d1321';
+      ctx.fillRect(0, 0, arenaCanvas.width, arenaCanvas.height);
+
+      // Perspective stone tiles
+      ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < arenaCanvas.width; x += 38) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, arenaCanvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < arenaCanvas.height; y += 32) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(arenaCanvas.width, y); ctx.stroke();
+      }
+
+      // Draw Ruin Mirror Pillars (2.5D cylinder look)
+      for (const pil of pillars) {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(pil.x, pil.y + 12, pil.r + 4, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(pil.x - pil.r, pil.y - 26, pil.r * 2, 36);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.ellipse(pil.x, pil.y - 26, pil.r, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('折射镜柱', pil.x, pil.y + 28);
+      }
+
+      // Update & Draw Enemies
+      enemies.forEach((en) => {
+        if (en.hp <= 0) return;
+        const spFactor = en.slow > 0 ? 0.35 : 1.0;
+        if (en.slow > 0) en.slow--;
+        en.y += en.vy * spFactor;
+        if (en.y < 60 || en.y > arenaCanvas.height - 60) en.vy *= -1;
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(en.x, en.y + 14, en.r, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+        // Body
+        ctx.save();
+        if (en.kind === 'sentinel') {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(en.x - 16, en.y - 24, 32, 36);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(en.x - 8, en.y - 16, 16, 6);
+          // Magic shield bubble
+          if (en.shield > 0) {
+            ctx.strokeStyle = '#c084fc';
+            ctx.fillStyle = 'rgba(192,132,252,0.18)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(en.x, en.y - 6, en.r + 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = en.slow > 0 ? '#38bdf8' : '#22c55e';
+          ctx.beginPath();
+          ctx.arc(en.x, en.y - 4, en.r, Math.PI, 0);
+          ctx.lineTo(en.x + en.r, en.y + 10);
+          ctx.lineTo(en.x - en.r, en.y + 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(en.x - 7, en.y - 8, 4, 4);
+          ctx.fillRect(en.x + 3, en.y - 8, 4, 4);
+        }
+
+        // HP & Shield bar
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(en.x - 22, en.y - 38, 44, 5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(en.x - 22, en.y - 38, 44 * (en.hp / en.maxHp), 5);
+        if (en.maxShield > 0 && en.shield > 0) {
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(en.x - 22, en.y - 44, 44 * (en.shield / en.maxShield), 4);
+        }
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(en.name, en.x, en.y - 48);
+        ctx.restore();
+      });
+
+      // Draw Player (Pixel Arcane Engineer)
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.ellipse(player.x, player.y + 14, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // Cloak & wizard-engineer hat
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(player.x - 10, player.y - 12, 20, 24);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(player.x - 7, player.y - 22, 14, 11);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y - 38);
+      ctx.lineTo(player.x + 14, player.y - 20);
+      ctx.lineTo(player.x - 14, player.y - 20);
+      ctx.closePath();
+      ctx.fill();
+      // Wand glowing with equipped chip color
+      const eqChip = chips.find(c => c.id === equippedChipId) || chips[0];
+      const wCol = eqChip ? spectrumColor(eqChip.spectrum) : '#38bdf8';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(player.x + 8, player.y); ctx.lineTo(player.x + 22, player.y - 10); ctx.stroke();
+      ctx.fillStyle = wCol;
+      ctx.shadowColor = wCol;
+      ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(player.x + 23, player.y - 11, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Update & Draw Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.life--;
+        // Green homing curve slightly toward nearest alive enemy
+        if (p.spectrum & SPEC.GREEN) {
+          const target = enemies.find(e => e.hp > 0);
+          if (target) {
+            const dx = target.x - p.x, dy = target.y - p.y;
+            const d = Math.hypot(dx, dy) || 1;
+            p.vx += (dx / d) * 0.25;
+            p.vy += (dy / d) * 0.25;
+          }
+        }
+        p.x += p.vx;
+        p.y += p.vy;
+
+        // Bounce off Ruin Mirror Pillars!
+        for (const pil of pillars) {
+          const dx = p.x - pil.x, dy = p.y - pil.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < pil.r + 5 && p.bounces > 0) {
+            const nx = dx / dist, ny = dy / dist;
+            const dot = p.vx * nx + p.vy * ny;
+            p.vx -= 2 * dot * nx;
+            p.vy -= 2 * dot * ny;
+            p.x = pil.x + nx * (pil.r + 7);
+            p.y = pil.y + ny * (pil.r + 7);
+            p.bounces--;
+            spawnBurst(p.x, p.y, '#ffffff', 6);
+          }
+        }
+
+        // Hit enemies
+        let consumed = false;
+        for (const en of enemies) {
+          if (en.hp <= 0) continue;
+          if (Math.hypot(p.x - en.x, p.y - en.y) < en.r + 8) {
+            if (p.spectrum & SPEC.BLUE) en.slow = 90;
+            if (en.shield > 0) {
+              if (p.antiphase) {
+                en.shield = 0; // Instant shield shatter!
+                spawnBurst(en.x, en.y, '#facc15', 18);
+              } else if (p.resonance) {
+                en.shield = Math.max(0, en.shield - p.dmg * 1.4);
+              } else {
+                en.shield = Math.max(0, en.shield - Math.round(p.dmg * 0.3));
+              }
+            } else {
+              en.hp = Math.max(0, en.hp - p.dmg);
+              if (en.hp <= 0) {
+                shardScore += en.kind === 'sentinel' ? 30 : 10;
+                document.getElementById('arenaScore').textContent = `魔晶收集: ${shardScore}`;
+                spawnBurst(en.x, en.y, '#fde047', 22);
+              }
+            }
+            spawnBurst(p.x, p.y, p.color, 8);
+            if (!p.resonance) { consumed = true; break; }
+          }
+        }
+
+        if (consumed || p.life <= 0 || p.x < 0 || p.x > arenaCanvas.width || p.y < 0 || p.y > arenaCanvas.height) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = p.resonance ? 5 : 3;
+        if (p.antiphase) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(p.x - p.vx * 2, p.y - p.vy * 2);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.resonance ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+        if (pt.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = pt.life / 35;
+        ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // ===================== UI BINDINGS & LOOP =====================
+    let currentMode = 'sandbox';
+    function switchMode(mode) {
+      currentMode = mode;
+      const sb = document.getElementById('sandboxView');
+      const ar = document.getElementById('arenaView');
+      const sbBtn = document.getElementById('modeSandboxBtn');
+      const arBtn = document.getElementById('modeArenaBtn');
+      if (mode === 'sandbox') {
+        sb.classList.remove('hidden');
+        ar.classList.add('hidden');
+        sbBtn.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        sbBtn.classList.remove('bg-[var(--background)]', 'text-[var(--foreground)]');
+        arBtn.classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        arBtn.classList.add('bg-[var(--background)]', 'text-[var(--foreground)]');
+      } else {
+        sb.classList.add('hidden');
+        ar.classList.remove('hidden');
+        arBtn.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        arBtn.classList.remove('bg-[var(--background)]', 'text-[var(--foreground)]');
+        sbBtn.classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]');
+        sbBtn.classList.add('bg-[var(--background)]', 'text-[var(--foreground)]');
+        renderEquippedChipBox();
+      }
+    }
+
+    function syncLayerButtons() {
+      document.querySelectorAll('.layer-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.layer) === activeLayer);
+      });
+    }
+
+    document.getElementById('modeSandboxBtn').onclick = () => switchMode('sandbox');
+    document.getElementById('modeArenaBtn').onclick = () => switchMode('arena');
+    document.getElementById('backToForgeBtn').onclick = () => switchMode('sandbox');
+    document.getElementById('encapsulateBtn').onclick = encapsulateCurrentCircuit;
+    document.getElementById('respawnEnemiesBtn').onclick = spawnArenaEnemies;
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.onclick = () => loadPreset(btn.dataset.preset);
+    });
+
+    document.querySelectorAll('.layer-btn').forEach(btn => {
+      btn.onclick = () => { activeLayer = Number(btn.dataset.layer); syncLayerButtons(); };
+    });
+
+    document.getElementById('xrayToggle').onchange = (e) => { xrayMode = e.target.checked; };
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.onclick = () => {
+        selectedTool = btn.dataset.tool;
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderChipLists();
+      };
+    });
+
+    document.querySelectorAll('.spec-btn').forEach(btn => {
+      btn.onclick = () => {
+        selectedSpec = Number(btn.dataset.spec);
+        document.querySelectorAll('.spec-btn').forEach(b => {
+          b.classList.remove('border-[var(--primary)]', 'font-semibold');
+          b.classList.add('border-[var(--border)]');
+        });
+        btn.classList.add('border-[var(--primary)]', 'font-semibold');
+        btn.classList.remove('border-[var(--border)]');
+      };
+    });
+
+    function rotateSelectedDir() {
+      selectedDir = (selectedDir + 1) % 4;
+      document.getElementById('dirLabel').textContent = DIRS[selectedDir].name;
+    }
+    document.getElementById('rotateDirBtn').onclick = rotateSelectedDir;
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (currentMode === 'sandbox') {
+        if (e.key === 'r' || e.key === 'R') rotateSelectedDir();
+        if (e.key === '1') { activeLayer = 0; syncLayerButtons(); }
+        if (e.key === '2') { activeLayer = 1; syncLayerButtons(); }
+        if (e.key === '3') { activeLayer = 2; syncLayerButtons(); }
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('themechange', () => {
+      if (currentMode === 'sandbox') drawSandbox(performance.now());
+    });
+
+    // Init
+    spawnArenaEnemies();
+    loadPreset('prism_resonance');
+    renderChipLists();
+
+    function loop(now) {
+      if (currentMode === 'sandbox') drawSandbox(now);
+      else updateAndDrawArena();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

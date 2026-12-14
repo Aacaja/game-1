@@ -1,0 +1,7 @@
+[package]
+name = "sim-core"
+version = "0.1.0"
+edition = "2021"
+description = "Headless, deterministic, multithread-ready 2.5D Arcane Optics simulation core"
+
+[dependencies]
