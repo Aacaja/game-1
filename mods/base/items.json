@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "namespace": "base",
+  "rarities": [
+    { "id": "common", "name": "普通", "color": "#cbd5e1", "affix_count": 1, "stat_mult": 1.0 },
+    { "id": "uncommon", "name": "精良", "color": "#4ade80", "affix_count": 2, "stat_mult": 1.18 },
+    { "id": "rare", "name": "稀有", "color": "#38bdf8", "affix_count": 3, "stat_mult": 1.38 },
+    { "id": "epic", "name": "史诗", "color": "#c084fc", "affix_count": 4, "stat_mult": 1.65 },
+    { "id": "relic", "name": "遗迹圣物", "color": "#fbbf24", "affix_count": 4, "stat_mult": 2.0 }
+  ],
+  "armor_sets": [
+    {
+      "id": "gale_ranger",
+      "name": "疾风游侠套",
+      "bonus_2pc": "移动速度 +15%，冲刺耐力消耗 -25%",
+      "bonus_3pc": "极限闪避后 4 秒内暴击率 +50%"
+    },
+    {
+      "id": "crystal_warden",
+      "name": "晶钢卫士套",
+      "bonus_2pc": "最大生命 +45，护甲 +12",
+      "bonus_3pc": "受到重击时触发 25% 护盾减伤并反震周围敌人"
+    },
+    {
+      "id": "prism_arcanist",
+      "name": "星棱奥术套",
+      "bonus_2pc": "武器技能冷却 -25%，元素伤害 +20%",
+      "bonus_3pc": "释放武器技时额外发射 2 枚追踪星棱飞弹"
+    }
+  ],
+  "weapons": [
+    { "id": "base:katana_radiant", "name": "流光太刀", "kind": "katana", "base_atk": 24, "atk_speed": 1.15, "crit_chance": 14, "skill": "居合瞬斩" },
+    { "id": "base:greatsword_titan", "name": "裂岩重剑", "kind": "greatsword", "base_atk": 42, "atk_speed": 0.72, "crit_chance": 10, "skill": "裂地破甲震击" },
+    { "id": "base:gun_starlight", "name": "星辉魔导铳", "kind": "gun", "base_atk": 22, "atk_speed": 1.25, "crit_chance": 16, "skill": "后跃扇形齐射" },
+    { "id": "base:staff_crimson", "name": "绯红奥术杖", "kind": "staff", "base_atk": 26, "atk_speed": 0.95, "crit_chance": 12, "skill": "星陨法阵爆破" }
+  ],
+  "accessories": [
+    { "id": "base:acc_feather_boots", "name": "风行羽靴", "effect": "double_jump", "desc": "解锁空中二段跳，立体机动质变" },
+    { "id": "base:acc_phase_ring", "name": "相位残影环", "effect": "dash_nova", "desc": "冲刺留下的残影短暂延迟后爆炸造成范围伤害" },
+    { "id": "base:acc_vamp_core", "name": "嗜血魔晶核", "effect": "crit_heal", "desc": "暴击命中时回复 6 点生命" },
+    { "id": "base:acc_prism_pendant", "name": "聚能棱镜坠", "effect": "beacon_amp", "desc": "光幕附魔持续时间翻倍并额外增伤 +20%" },
+    { "id": "base:acc_haste_gear", "name": "极速齿轮徽", "effect": "haste", "desc": "攻击速度 +22%，移动速度 +10%" }
+  ],
+  "affixes": [
+    { "id": "atk_flat", "label": "攻击力", "min": 4, "max": 18, "unit": "" },
+    { "id": "crit_rate", "label": "暴击率", "min": 4, "max": 16, "unit": "%" },
+    { "id": "crit_dmg", "label": "暴击伤害", "min": 12, "max": 45, "unit": "%" },
+    { "id": "atk_spd", "label": "攻击速度", "min": 6, "max": 22, "unit": "%" },
+    { "id": "move_spd", "label": "移动速度", "min": 5, "max": 16, "unit": "%" },
+    { "id": "max_hp", "label": "最大生命", "min": 15, "max": 60, "unit": "" },
+    { "id": "armor", "label": "护甲值", "min": 3, "max": 14, "unit": "" },
+    { "id": "lifesteal", "label": "攻击吸血", "min": 2, "max": 8, "unit": "%" },
+    { "id": "cdr", "label": "技能冷却缩减", "min": 6, "max": 20, "unit": "%" }
+  ]
+}

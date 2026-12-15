@@ -1,0 +1,2757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棱镜纪元 · Prismatica — 完整可玩 HD-2D Demo</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .viewport-wrap { position: relative; overflow: hidden; background: #090d18; user-select: none; }
+    canvas#glCanvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; }
+    .tilt-shift-overlay {
+      pointer-events: none; position: absolute; inset: 0;
+      backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px);
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.22) 10%, rgba(0,0,0,0) 21%, rgba(0,0,0,0) 79%, rgba(0,0,0,0.28) 90%, rgba(0,0,0,0.9) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.22) 10%, rgba(0,0,0,0) 21%, rgba(0,0,0,0) 79%, rgba(0,0,0,0.28) 90%, rgba(0,0,0,0.9) 100%);
+      transition: opacity 0.25s ease;
+    }
+    .vignette-overlay {
+      pointer-events: none; position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(5,7,16,0.5) 100%);
+    }
+    .hud-glass {
+      background: rgba(11, 16, 29, 0.86);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14); color: #f1f5f9;
+    }
+    .slot-active {
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.2) !important;
+    }
+    .bp-tab-active {
+      border-color: #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.24) !important;
+      color: #e0f2fe !important;
+    }
+    .dmg-num {
+      position: absolute; pointer-events: none; font-family: ui-monospace, monospace;
+      font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.95);
+      animation: floatUp 0.78s cubic-bezier(.16,1,.3,1) forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
+      18% { opacity: 1; transform: translate(-50%, -6px) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -36px) scale(0.95); }
+    }
+    .callout-pop {
+      position: absolute; left: 50%; top: 26%; pointer-events: none;
+      animation: popFade 1.05s ease-out forwards;
+    }
+    @keyframes popFade {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.85); }
+      20% { opacity: 1; transform: translate(-50%, 0px) scale(1.06); }
+      100% { opacity: 0; transform: translate(-50%, -28px) scale(1.0); }
+    }
+    .rarity-0 { border-color: #94a3b8 !important; }
+    .rarity-1 { border-color: #4ade80 !important; }
+    .rarity-2 { border-color: #38bdf8 !important; }
+    .rarity-3 { border-color: #c084fc !important; box-shadow: inset 0 0 10px rgba(192,132,252,0.18); }
+    .rarity-4 { border-color: #fbbf24 !important; box-shadow: inset 0 0 12px rgba(251,191,36,0.28); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
+  <div class="max-w-7xl mx-auto p-2.5 sm:p-3.5 space-y-2.5">
+    <!-- Top Command Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 border border-[var(--border)]" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 45%, #38bdf8 100%); color: #fff;">
+          ✦
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base font-bold leading-tight truncate">棱镜纪元 · Prismatica</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">HD-2D Playable Demo v1.0</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">高机动动作冒险 · 9槽装备词条套装 · 光铸超频锻造 · 原子体素建造 · 正交蓝图 · 星棱Boss战</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="btnCombatBuild" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition">⚔ 冒险模式 (B切建造)</button>
+        <button id="btnEquip" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-amber-500/60 bg-[var(--background)] hover:border-amber-400 cursor-pointer transition">🎒 装备背包 (I)</button>
+        <button id="btnForge" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-orange-500/60 bg-[var(--background)] hover:border-orange-400 cursor-pointer transition">🔨 光铸锻造台 (G)</button>
+        <button id="btnBlueprint" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-sky-500/60 bg-[var(--background)] hover:border-sky-400 cursor-pointer transition">📐 正交蓝图 (Tab)</button>
+        <button id="btnAudio" class="px-2 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer">🔊 音效: 开</button>
+        <button id="btnCamLock" class="px-2 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer">🔓 视角自由 (L锁)</button>
+        <button id="btnRespawn" class="px-2 py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] hover:border-amber-400 cursor-pointer">↻ 刷新怪物/Boss</button>
+      </div>
+    </header>
+
+    <!-- Main HD-2D Playable Viewport -->
+    <div id="viewportWrap" class="viewport-wrap rounded-xl border border-[var(--border)] shadow-xl">
+      <canvas id="glCanvas" width="1120" height="630"></canvas>
+      <div id="tiltShiftLayer" class="tilt-shift-overlay"></div>
+      <div class="vignette-overlay"></div>
+      <div id="fxOverlay" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+      <!-- Welcome Title Overlay (1-Click Start unlocks Web Audio & enters world cleanly) -->
+      <div id="startOverlay" class="absolute inset-0 z-30 flex items-center justify-center p-4" style="background: radial-gradient(circle at center, rgba(15,23,42,0.72) 0%, rgba(5,8,18,0.92) 100%);">
+        <div class="hud-glass max-w-lg w-full rounded-2xl p-6 text-center space-y-4 border-amber-400/40 shadow-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border border-amber-400/40 bg-amber-500/15 text-amber-200">
+            ✦ HD-2D 魔导光学动作沙盒 · 可玩 Demo
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white">棱镜纪元 · PRISMATICA</h2>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            探索立体 HD-2D 魔导遗迹，体验<strong>高机动多武器连招、二段跳与极限闪避</strong>；刷怪获取<strong>多词条随机装备与防具套装</strong>；用<strong>明线光束、玻璃透光与正交蓝图暗线</strong>点亮基地的<strong>光铸锻造台</strong>超频打神装，最终登上北侧圣殿挑战 Boss <strong>「星棱巨像 · 索拉里斯」</strong>！
+          </p>
+          <div class="grid grid-cols-2 gap-2 text-left text-xs text-slate-300 bg-black/30 rounded-xl p-3 border border-white/10">
+            <div><strong class="text-amber-300">WASD / 空格</strong>：8向移动 & 立体跳跃</div>
+            <div><strong class="text-amber-300">Shift</strong>：无敌帧冲刺 / 极限闪避</div>
+            <div><strong class="text-sky-300">左键 / 右键(F)</strong>：普攻连招 & 武器技</div>
+            <div><strong class="text-sky-300">1 / 2</strong>：主副武器热切换（切武加速）</div>
+            <div><strong class="text-emerald-300">I / G</strong>：9槽装备背包 & 光铸锻造台</div>
+            <div><strong class="text-purple-300">B / Tab / Q·E</strong>：体素建造 · 正交蓝图 · 旋转</div>
+          </div>
+          <button id="startPlayBtn" class="w-full py-3 rounded-xl text-sm font-extrabold tracking-wide cursor-pointer transition hover:brightness-110 shadow-lg" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); color: #fff;">
+            ▶ 进入棱镜圣殿（开始试玩）
+          </button>
+        </div>
+      </div>
+
+      <!-- Top-Center Boss Health Bar (Appears when fighting Solaris!) -->
+      <div id="bossBarWrap" class="hidden absolute top-3 left-1/2 -translate-x-1/2 w-[90%] max-w-md hud-glass rounded-xl px-4 py-2 space-y-1 border-amber-400/50">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-extrabold text-amber-300 tracking-wide">👑 星棱巨像 · 索拉里斯 <span id="bossPhaseTag" class="text-rose-300 font-normal ml-1"></span></span>
+          <span id="bossHpText" class="font-mono text-slate-200">900 / 900</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden border border-white/15">
+          <div id="bossHpFill" class="h-full transition-all duration-100" style="width:100%; background: linear-gradient(90deg, #ef4444, #f59e0b, #fde047);"></div>
+        </div>
+      </div>
+
+      <!-- Top-Left Hero Combat & Resource HUD -->
+      <div class="hud-glass absolute top-3 left-3 rounded-xl px-3 py-2 space-y-1.5 text-xs w-60">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-amber-300" id="heroTitleText">旅人 · Lv.1</span>
+          <span id="fpsReadout" class="font-mono text-slate-400">60 FPS</span>
+        </div>
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs"><span>生命</span><span id="hpText" class="font-mono text-rose-300">120 / 120</span></div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden"><div id="hpBar" class="h-full bg-rose-500 transition-all duration-100" style="width:100%"></div></div>
+          <div class="flex justify-between text-xs"><span>耐力</span><span id="stamText" class="font-mono text-emerald-300">100</span></div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="stamBar" class="h-full bg-emerald-400 transition-all duration-75" style="width:100%"></div></div>
+        </div>
+        <div class="pt-1 border-t border-white/10 flex items-center justify-between font-mono">
+          <span class="text-sky-300">💎 魔晶: <strong id="shardCount">45</strong></span>
+          <span class="text-amber-300">⚔ 攻:<strong id="atkSummary">36</strong></span>
+          <span class="text-purple-300">暴:<strong id="critSummary">22%</strong></span>
+        </div>
+        <div id="activeBuffRow" class="hidden pt-1 border-t border-white/10 text-amber-300 font-semibold"></div>
+        <div id="cutawayBadge" class="hidden pt-1 border-t border-white/10 text-sky-300 font-semibold">✂ 室内自动剖切生效中</div>
+        <div id="probeBox" class="hidden pt-1 border-t border-white/10 text-sky-200 font-mono leading-snug"></div>
+      </div>
+
+      <!-- Top-Right Mini Quest Tracker OR Blueprint CT Elevator -->
+      <div id="questBox" class="hud-glass absolute top-3 right-3 rounded-xl p-2.5 text-xs w-60 space-y-1.5">
+        <div class="flex items-center justify-between border-b border-white/10 pb-1">
+          <span class="font-bold text-amber-300">✦ Demo 试玩指引</span>
+          <span id="zoneName" class="text-sky-300 font-semibold">棱镜广场</span>
+        </div>
+        <ul id="questList" class="space-y-1 text-slate-200 leading-snug"></ul>
+        <div id="interactHint" class="hidden pt-1 border-t border-amber-400/30 text-amber-200 font-semibold"></div>
+      </div>
+
+      <div id="ctElevator" class="hidden hud-glass absolute top-3 right-3 rounded-xl p-2 flex flex-col items-center gap-1 text-xs">
+        <div class="font-bold text-sky-300 pb-1 border-b border-white/15 text-center">CT 切面<br/><span class="text-slate-400 font-normal">PgUp/Dn</span></div>
+        <div id="sliceButtons" class="flex flex-col-reverse gap-1"></div>
+      </div>
+
+      <!-- Bottom-Center Context Action Bar (Combat / Build / Blueprint) -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl flex flex-col items-center gap-1.5">
+        <!-- Combat Hotbar (Shows actual Equipped Main & Sub Weapons + Skill CD!) -->
+        <div id="combatBar" class="hud-glass rounded-xl p-1.5 flex items-center gap-2 flex-wrap justify-center">
+          <button id="slotMainBtn" class="slot-active px-3 py-1.5 rounded-lg border border-white/15 text-left cursor-pointer min-w-[165px]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold" id="hudMainName">[1] 流光太刀</span>
+              <span class="text-xs font-mono text-amber-300" id="hudMainCore"></span>
+            </div>
+            <div class="text-xs text-slate-300" id="hudMainSkill">左键连招 · 右键/F 居合瞬斩</div>
+          </button>
+          <button id="slotSubBtn" class="px-3 py-1.5 rounded-lg border border-white/15 text-left cursor-pointer min-w-[165px]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold" id="hudSubName">[2] 星辉魔导铳</span>
+              <span class="text-xs font-mono text-sky-300" id="hudSubCore"></span>
+            </div>
+            <div class="text-xs text-slate-300" id="hudSubSkill">左键走射 · 右键/F 滑步齐射</div>
+          </button>
+          <div class="px-2.5 py-1 rounded-lg bg-black/30 border border-white/10 text-xs space-y-0.5 text-center min-w-[92px]">
+            <div class="text-slate-400">武器技 (RMB/F)</div>
+            <div id="skillCdText" class="font-mono font-bold text-emerald-300">就绪</div>
+          </div>
+          <div class="px-2.5 py-1 rounded-lg bg-black/30 border border-white/10 text-xs space-y-0.5 text-center min-w-[96px]">
+            <div class="text-slate-400">锻造台光强</div>
+            <div id="forgePowerBadge" class="font-mono font-bold text-amber-300">⚡ 超频</div>
+          </div>
+        </div>
+
+        <!-- Atomic Voxel Build Bar -->
+        <div id="buildBar" class="hidden hud-glass rounded-xl p-1.5 space-y-1.5">
+          <div class="flex items-center gap-1 flex-wrap justify-center">
+            <button data-b="2" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer">[1]泥土</button>
+            <button data-b="3" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer">[2]石砖</button>
+            <button data-b="4" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer">[3]原木</button>
+            <button data-b="6" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-cyan-200">[4]透光玻璃</button>
+            <button data-b="5" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-emerald-300">[5]单向平台</button>
+            <button data-b="7" class="build-slot slot-active px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer font-semibold text-sky-300">[6]魔晶光源</button>
+            <button data-b="8" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-slate-200">[7]45°反射镜</button>
+            <button data-b="9" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-pink-300">[8]分光棱镜</button>
+            <button data-b="10" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-amber-300">[9]色频信标</button>
+            <button data-b="11" class="build-slot px-2 py-1 rounded-lg border border-white/15 text-xs cursor-pointer text-orange-300">[0]火把</button>
+          </div>
+          <div class="flex items-center justify-center gap-1.5 flex-wrap pt-1 border-t border-white/10 text-xs">
+            <span class="text-slate-300">色频:</span>
+            <button data-col="1" class="col-btn px-2 py-0.5 rounded border border-red-400 bg-red-500/25 text-red-200 cursor-pointer font-semibold">红</button>
+            <button data-col="2" class="col-btn px-2 py-0.5 rounded border border-white/20 text-green-300 cursor-pointer">绿</button>
+            <button data-col="4" class="col-btn px-2 py-0.5 rounded border border-white/20 text-sky-300 cursor-pointer">蓝</button>
+            <button data-col="7" class="col-btn px-2 py-0.5 rounded border border-white/20 text-white cursor-pointer">白</button>
+            <button data-col="5" class="col-btn px-2 py-0.5 rounded border border-white/20 text-purple-300 cursor-pointer">紫</button>
+            <button id="rotPropBtn" class="ml-1 px-2 py-0.5 rounded border border-sky-400/60 bg-sky-500/20 text-sky-200 cursor-pointer font-mono">R 朝向/形态: 东→ / 完整块</button>
+            <span class="text-slate-400">左键放置 · 右键挖掘</span>
+          </div>
+        </div>
+
+        <!-- 3-in-1 Blueprint Bar -->
+        <div id="blueprintBar" class="hidden hud-glass rounded-xl p-2 w-full max-w-4xl space-y-1.5 border-sky-400/60">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button data-bptab="0" class="bp-tab bp-tab-active px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold cursor-pointer">① 光强色彩热力图</button>
+              <button data-bptab="1" class="bp-tab px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold cursor-pointer">② 暗线光缆拖拽</button>
+              <button data-bptab="2" class="bp-tab px-2.5 py-1 rounded-lg border border-white/15 text-xs font-semibold cursor-pointer">③ 框选复制 & 虚影粘贴</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="bpOrthoBtn" class="px-2.5 py-1 rounded-lg border border-sky-400/60 bg-sky-500/20 text-xs font-semibold text-sky-200 cursor-pointer">📐 V 90°正交: 开</button>
+              <button id="bpExitBtn" class="px-2.5 py-1 rounded-lg border border-white/20 text-xs cursor-pointer">退出蓝图 (Tab)</button>
+            </div>
+          </div>
+          <div id="bpHintLine" class="text-xs text-slate-200 pt-1 border-t border-white/10 flex items-center justify-between flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- ===================== MODAL 1: 9-SLOT EQUIPMENT & AFFIX INVENTORY (I) ===================== -->
+      <div id="equipModal" class="hidden absolute inset-0 z-20 flex items-center justify-center p-3 bg-black/65">
+        <div class="hud-glass w-full max-w-5xl max-h-[92%] rounded-2xl p-4 flex flex-col gap-3 overflow-hidden border-amber-400/40 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-white/15 pb-2">
+            <div>
+              <h2 class="text-base font-bold text-amber-300">🎒 角色装备、套装与随机词条系统</h2>
+              <p class="text-xs text-slate-300">点击背包装备一键穿戴（实时改变 3D 像素角色外观！） · 右键分解多余装备换取魔晶碎片</p>
+            </div>
+            <button id="closeEquipBtn" class="px-3 py-1 rounded-lg border border-white/20 text-xs hover:border-amber-400 cursor-pointer">关闭 (I / Esc)</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-y-auto pr-1">
+            <!-- Col 1: Hero Stats & Active Armor Set Bonuses -->
+            <div class="lg:col-span-4 space-y-2.5">
+              <div class="p-3 rounded-xl bg-black/35 border border-white/10 space-y-2">
+                <div class="flex items-center gap-3">
+                  <canvas id="heroPreviewCanvas" width="64" height="64" class="w-14 h-14 rounded-lg bg-slate-900 border border-white/15" style="image-rendering:pixelated"></canvas>
+                  <div class="text-xs space-y-0.5">
+                    <div class="font-bold text-sm text-white">魔导旅人</div>
+                    <div class="text-sky-300 font-mono">💎 魔晶碎片: <span id="eqShards">45</span></div>
+                    <div id="eqMobilityTags" class="text-emerald-300"></div>
+                  </div>
+                </div>
+                <div id="statGrid" class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs pt-2 border-t border-white/10 font-mono"></div>
+              </div>
+              <div class="p-3 rounded-xl bg-black/35 border border-white/10 space-y-1.5 text-xs">
+                <div class="font-bold text-amber-300">激活防具套装效果</div>
+                <div id="setBonusList" class="space-y-1.5 text-slate-300"></div>
+              </div>
+            </div>
+
+            <!-- Col 2: 8 Equipped Slots -->
+            <div class="lg:col-span-4 space-y-1.5">
+              <div class="text-xs font-bold text-slate-300">已穿戴装备槽位</div>
+              <div id="equippedSlotsGrid" class="grid grid-cols-1 gap-1.5"></div>
+            </div>
+
+            <!-- Col 3: Backpack Inventory + Live Comparison Tooltip -->
+            <div class="lg:col-span-4 flex flex-col gap-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-300">背包物品 (<span id="bagCount">0</span>)</span>
+                <span class="text-slate-400">左键穿戴 · 右键分解</span>
+              </div>
+              <div id="bagGrid" class="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto pr-0.5"></div>
+              <div id="itemCompareBox" class="p-2.5 rounded-xl bg-slate-950/90 border border-sky-400/40 text-xs space-y-1 min-h-[110px]">
+                <div class="text-slate-400">悬停任意装备查看完整随机词条与属性对比...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================== MODAL 2: OPTICAL OVERCLOCK LIGHT FORGE (G) ===================== -->
+      <div id="forgeModal" class="hidden absolute inset-0 z-20 flex items-center justify-center p-3 bg-black/65">
+        <div class="hud-glass w-full max-w-3xl max-h-[92%] rounded-2xl p-4 space-y-3 overflow-y-auto border-orange-400/50 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-white/15 pb-2">
+            <div>
+              <h2 class="text-base font-bold text-orange-300">🔨 基地光铸锻造台（光学基建 × 装备词条闭环）</h2>
+              <p class="text-xs text-slate-300">引入高强度明线光束或暗线光缆，把锻造台推入【⚡超频状态】可大幅提升史诗与金色遗迹圣物出率！</p>
+            </div>
+            <button id="closeForgeBtn" class="px-3 py-1 rounded-lg border border-white/20 text-xs hover:border-orange-400 cursor-pointer">关闭 (G / Esc)</button>
+          </div>
+
+          <!-- Live Optical Power Status of the Forge Block -->
+          <div class="p-3 rounded-xl bg-black/40 border border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="space-y-0.5">
+              <div class="font-bold text-white">当前锻造台实时光学供能：<span id="forgeLiveStatus" class="text-amber-300">⚡ 满载超频</span></div>
+              <div id="forgeLiveRgb" class="font-mono text-slate-300">接收光谱 R:74 G:0 B:0 · 总有效光强: 74</div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-sky-300 text-sm font-bold">💎 魔晶碎片: <span id="forgeShards">45</span></div>
+              <div id="forgeOddsText" class="text-emerald-300">超频加成: 保底稀有 · 圣物率 ×3!</div>
+            </div>
+          </div>
+
+          <!-- Section 1: Craft New Equipment -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <button id="craftWeaponBtn" class="p-3 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-left space-y-1 cursor-pointer transition">
+              <div class="font-bold text-amber-200">⚔ 光铸随机武器</div>
+              <div class="text-slate-300">太刀 / 重剑 / 魔导铳 / 奥术杖</div>
+              <div class="font-mono text-sky-300">消耗: 20 魔晶</div>
+            </button>
+            <button id="craftArmorBtn" class="p-3 rounded-xl border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/25 text-left space-y-1 cursor-pointer transition">
+              <div class="font-bold text-sky-200">🛡 光铸套装防具</div>
+              <div class="text-slate-300">疾风游侠 / 晶钢卫士 / 星棱奥术</div>
+              <div class="font-mono text-sky-300">消耗: 18 魔晶</div>
+            </button>
+            <button id="craftAccBtn" class="p-3 rounded-xl border border-purple-400/50 bg-purple-500/15 hover:bg-purple-500/25 text-left space-y-1 cursor-pointer transition">
+              <div class="font-bold text-purple-200">💍 光铸机动饰品</div>
+              <div class="text-slate-300">羽靴 / 残影爆环 / 嗜血核 / 齿轮徽</div>
+              <div class="font-mono text-sky-300">消耗: 22 魔晶</div>
+            </button>
+          </div>
+
+          <!-- Section 2: Reforge & Light Core Infusion for Active Main Weapon -->
+          <div class="p-3 rounded-xl bg-black/35 border border-white/10 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <span class="text-slate-400">当前主武器：</span>
+                <strong id="forgeMainWeaponName" class="text-sm text-amber-200">流光太刀</strong>
+              </div>
+              <button id="reforgeWeaponBtn" class="px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-semibold cursor-pointer">
+                ✦ 重铸随机词条 (12 魔晶)
+              </button>
+            </div>
+            <div class="pt-2 border-t border-white/10 space-y-1.5">
+              <div class="text-slate-300 font-semibold">光铸元素核心镶嵌（永久改变武器刀光与特效 · 15 魔晶）：</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <button data-core="1" class="core-infuse-btn p-2 rounded-lg border border-red-400/50 bg-red-500/15 hover:bg-red-500/30 text-left cursor-pointer">
+                  <div class="font-bold text-red-200">🔥 炽焰红核</div><div class="text-slate-300">伤+20% · 灼烧火花</div>
+                </button>
+                <button data-core="4" class="core-infuse-btn p-2 rounded-lg border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/30 text-left cursor-pointer">
+                  <div class="font-bold text-sky-200">❄ 霜寒蓝核</div><div class="text-slate-300">命中冰冻减速 40%</div>
+                </button>
+                <button data-core="2" class="core-infuse-btn p-2 rounded-lg border border-green-400/50 bg-green-500/15 hover:bg-green-500/30 text-left cursor-pointer">
+                  <div class="font-bold text-green-200">🌿 生命翠核</div><div class="text-slate-300">每次命中回复 3 生命</div>
+                </button>
+                <button data-core="5" class="core-infuse-btn p-2 rounded-lg border border-purple-400/50 bg-purple-500/15 hover:bg-purple-500/30 text-left cursor-pointer">
+                  <div class="font-bold text-purple-200">⚡ 奥术紫核</div><div class="text-slate-300">暴击率+12% · 暴伤+25%</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="forgeResultLog" class="p-2.5 rounded-xl bg-slate-950/80 border border-white/10 text-xs text-slate-300 min-h-[48px]">
+            点击上方按钮开始光铸打造！打造出的装备会自动存入背包，并可直接点击穿戴。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO SYNTHESIZER (Zero External Assets!)
+    // =========================================================================
+    let audioCtx = null;
+    let audioEnabled = true;
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, endFreq, dur, type = 'triangle', vol = 0.12) {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + dur);
+      } catch (_) {}
+    }
+    const SFX = {
+      slash: (heavy) => playTone(heavy ? 240 : 420, heavy ? 70 : 120, heavy ? 0.16 : 0.09, 'sawtooth', heavy ? 0.13 : 0.08),
+      gun: () => playTone(680, 140, 0.08, 'square', 0.08),
+      magic: () => playTone(520, 880, 0.14, 'sine', 0.10),
+      hit: (crit) => { playTone(crit ? 540 : 210, crit ? 980 : 90, crit ? 0.12 : 0.07, crit ? 'triangle' : 'square', crit ? 0.14 : 0.09); },
+      dodge: () => { playTone(440, 1180, 0.22, 'sine', 0.13); setTimeout(() => playTone(880, 1320, 0.16, 'triangle', 0.10), 60); },
+      jump: (dbl) => playTone(dbl ? 380 : 240, dbl ? 720 : 480, 0.1, 'sine', 0.08),
+      loot: () => { playTone(660, 880, 0.09, 'triangle', 0.11); setTimeout(() => playTone(880, 1320, 0.14, 'triangle', 0.10), 70); },
+      forge: () => { playTone(180, 620, 0.18, 'sawtooth', 0.12); setTimeout(() => playTone(920, 1280, 0.24, 'triangle', 0.12), 90); },
+      block: (dig) => playTone(dig ? 160 : 300, dig ? 80 : 420, 0.06, 'square', 0.07),
+      boss: () => playTone(120, 55, 0.38, 'sawtooth', 0.16),
+    };
+
+    // =========================================================================
+    // 2. 3D MATRIX MATH (With Y-Rotation for Crisp Compound 3D Models + Ortho!)
+    // =========================================================================
+    function mat4Identity() { const m = new Float32Array(16); m[0]=m[5]=m[10]=m[15]=1; return m; }
+    function mat4Perspective(fovy, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovy / 2), nf = 1 / (near - far), out = new Float32Array(16);
+      out[0]=f/aspect; out[5]=f; out[10]=(far+near)*nf; out[11]=-1; out[14]=(2*far*near)*nf; return out;
+    }
+    function mat4Ortho(l, r, b, t, n, f) {
+      const lr=1/(l-r), bt=1/(b-t), nf=1/(n-f), out=new Float32Array(16);
+      out[0]=-2*lr; out[5]=-2*bt; out[10]=2*nf; out[12]=(l+r)*lr; out[13]=(t+b)*bt; out[14]=(f+n)*nf; out[15]=1; return out;
+    }
+    function mat4LookAt(eye, target, up) {
+      let zx=eye[0]-target[0], zy=eye[1]-target[1], zz=eye[2]-target[2];
+      let len=Math.hypot(zx,zy,zz)||1; zx/=len; zy/=len; zz/=len;
+      let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+      len=Math.hypot(xx,xy,xz)||1; xx/=len; xy/=len; xz/=len;
+      const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+      const out=new Float32Array(16);
+      out[0]=xx; out[1]=yx; out[2]=zx; out[4]=xy; out[5]=yy; out[6]=zy; out[8]=xz; out[9]=yz; out[10]=zz;
+      out[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]); out[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]); out[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]); out[15]=1;
+      return out;
+    }
+    function mat4Mul(a, b) {
+      const out = new Float32Array(16);
+      for (let i=0;i<4;i++) for (let j=0;j<4;j++) out[j*4+i]=a[i]*b[j*4]+a[4+i]*b[j*4+1]+a[8+i]*b[j*4+2]+a[12+i]*b[j*4+3];
+      return out;
+    }
+    function mat4Invert(a) {
+      const out=new Float32Array(16);
+      const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7],a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10,b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12,b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30,b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+      let det=b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06; if(!det) return mat4Identity(); det=1/det;
+      out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det; out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+      out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det; out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+      out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det; out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+      out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det; out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+      return out;
+    }
+    // TRS with Y-rotation (enables true 45° mirrors, spinning prisms, tilted crystals & layered trees!)
+    function mat4TRSY(tx, ty, tz, sx, sy, sz, rotY = 0) {
+      const m = new Float32Array(16);
+      const c = Math.cos(rotY), s = Math.sin(rotY);
+      m[0] = c * sx;  m[2] = -s * sx;
+      m[5] = sy;
+      m[8] = s * sz;  m[10] = c * sz;
+      m[12] = tx; m[13] = ty; m[14] = tz; m[15] = 1;
+      return m;
+    }
+    function transformVec4(m, v) {
+      return [
+        m[0]*v[0]+m[4]*v[1]+m[8]*v[2]+m[12]*v[3], m[1]*v[0]+m[5]*v[1]+m[9]*v[2]+m[13]*v[3],
+        m[2]*v[0]+m[6]*v[1]+m[10]*v[2]+m[14]*v[3], m[3]*v[0]+m[7]*v[1]+m[11]*v[2]+m[15]*v[3],
+      ];
+    }
+
+    // =========================================================================
+    // 3. WEBGL2 ENGINE & SHADERS
+    // =========================================================================
+    const canvas = document.getElementById('glCanvas');
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    function compileShader(type, src) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('Shader:', gl.getShaderInfoLog(s));
+      return s;
+    }
+    function createProgram(vs, fs) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('Link:', gl.getProgramInfoLog(p));
+      return p;
+    }
+
+    const MESH_VS = `#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aNorm;
+      layout(location=2) in vec2 aUv;
+      uniform mat4 uViewProj;
+      uniform mat4 uModel;
+      uniform vec2 uUvScale;
+      out vec3 vWorldPos;
+      out vec3 vNorm;
+      out vec2 vUv;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNorm = normalize(mat3(uModel) * aNorm);
+        vUv = aUv * uUvScale;
+        gl_Position = uViewProj * wp;
+      }
+    `;
+    const MESH_FS = `#version 300 es
+      precision highp float;
+      in vec3 vWorldPos;
+      in vec3 vNorm;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform vec4 uTint;
+      uniform float uEmissive;
+      uniform float uBlueprint;
+      uniform vec3 uCamPos;
+      uniform vec3 uFogColor;
+      uniform vec3 uLightPos[12];
+      uniform vec3 uLightCol[12];
+      uniform float uLightRad[12];
+      uniform int uLightCount;
+      out vec4 outColor;
+      void main() {
+        vec4 tex = texture(uTex, vUv);
+        if (tex.a < 0.08) discard;
+        vec3 base = tex.rgb * uTint.rgb;
+        vec3 N = normalize(vNorm);
+
+        // Warm Octopath-inspired golden-hour / twilight contrast
+        vec3 sunDir = normalize(vec3(0.42, 0.85, 0.32));
+        float ndl = max(dot(N, sunDir), 0.0);
+        vec3 hemi = mix(vec3(0.14, 0.16, 0.28), vec3(0.35, 0.39, 0.54), N.y * 0.5 + 0.5);
+        vec3 light = hemi + vec3(0.62, 0.57, 0.64) * ndl;
+
+        for (int i = 0; i < 12; i++) {
+          if (i >= uLightCount) break;
+          vec3 L = uLightPos[i] - vWorldPos;
+          float d = length(L);
+          float r = uLightRad[i];
+          if (d < r) {
+            float att = 1.0 - (d / r);
+            float diff = max(dot(N, normalize(L)), 0.24);
+            light += uLightCol[i] * (att * att) * diff * 1.48;
+          }
+        }
+
+        vec3 col = base * (light + vec3(uEmissive));
+        if (uBlueprint > 0.5) {
+          vec2 e = abs(fract(vUv) - 0.5);
+          float border = smoothstep(0.42, 0.49, max(e.x, e.y));
+          col = mix(col * 0.5 + vec3(0.06, 0.14, 0.28), vec3(0.45, 0.84, 1.0), border);
+        } else {
+          float camDist = length(vWorldPos - uCamPos);
+          float fog = smoothstep(22.0, 48.0, camDist);
+          col = mix(col, uFogColor, fog * 0.65);
+          col = col / (col + vec3(0.84)) * 1.64;
+        }
+        outColor = vec4(col, tex.a * uTint.a);
+      }
+    `;
+    const SPRITE_VS = `#version 300 es
+      layout(location=0) in vec2 aQuad;
+      layout(location=1) in vec2 aUv;
+      uniform mat4 uViewProj;
+      uniform vec3 uPos;
+      uniform vec2 uSize;
+      uniform vec3 uRight;
+      uniform vec3 uUp;
+      uniform float uFlipX;
+      out vec2 vUv;
+      out vec3 vWorldPos;
+      void main() {
+        vec3 wp = uPos + uRight * (aQuad.x * uSize.x) + uUp * (aQuad.y * uSize.y);
+        vWorldPos = wp;
+        vUv = vec2(uFlipX > 0.5 ? (1.0 - aUv.x) : aUv.x, aUv.y);
+        gl_Position = uViewProj * vec4(wp, 1.0);
+      }
+    `;
+    const SPRITE_FS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      in vec3 vWorldPos;
+      uniform sampler2D uTex;
+      uniform vec4 uTint;
+      uniform float uFlash;
+      uniform float uLit;
+      uniform vec3 uLightPos[12];
+      uniform vec3 uLightCol[12];
+      uniform float uLightRad[12];
+      uniform int uLightCount;
+      out vec4 outColor;
+      void main() {
+        vec4 tex = texture(uTex, vUv);
+        if (tex.a < 0.08) discard;
+        vec3 col = tex.rgb * uTint.rgb;
+        if (uLit > 0.5) {
+          vec3 light = vec3(0.70, 0.72, 0.84);
+          for (int i = 0; i < 12; i++) {
+            if (i >= uLightCount) break;
+            float d = length(uLightPos[i] - vWorldPos);
+            float r = uLightRad[i];
+            if (d < r) {
+              float att = 1.0 - (d / r);
+              light += uLightCol[i] * (att * att) * 1.05;
+            }
+          }
+          col *= light;
+        }
+        col = mix(col, vec3(1.0, 0.98, 0.94), uFlash);
+        outColor = vec4(col, tex.a * uTint.a);
+      }
+    `;
+
+    const meshProg = createProgram(MESH_VS, MESH_FS);
+    const spriteProg = createProgram(SPRITE_VS, SPRITE_FS);
+
+    function createCubeVAO() {
+      const v = new Float32Array([
+        -0.5,0.5,-0.5, 0,1,0, 0,0,  -0.5,0.5,0.5, 0,1,0, 0,1,  0.5,0.5,0.5, 0,1,0, 1,1,
+        -0.5,0.5,-0.5, 0,1,0, 0,0,   0.5,0.5,0.5, 0,1,0, 1,1,  0.5,0.5,-0.5, 0,1,0, 1,0,
+        -0.5,-0.5,0.5, 0,-1,0, 0,0, -0.5,-0.5,-0.5, 0,-1,0, 0,1, 0.5,-0.5,-0.5, 0,-1,0, 1,1,
+        -0.5,-0.5,0.5, 0,-1,0, 0,0,  0.5,-0.5,-0.5, 0,-1,0, 1,1, 0.5,-0.5,0.5, 0,-1,0, 1,0,
+        -0.5,-0.5,0.5, 0,0,1, 0,1,   0.5,-0.5,0.5, 0,0,1, 1,1,  0.5,0.5,0.5, 0,0,1, 1,0,
+        -0.5,-0.5,0.5, 0,0,1, 0,1,   0.5,0.5,0.5, 0,0,1, 1,0,  -0.5,0.5,0.5, 0,0,1, 0,0,
+         0.5,-0.5,-0.5, 0,0,-1, 0,1, -0.5,-0.5,-0.5, 0,0,-1, 1,1, -0.5,0.5,-0.5, 0,0,-1, 1,0,
+         0.5,-0.5,-0.5, 0,0,-1, 0,1, -0.5,0.5,-0.5, 0,0,-1, 1,0,  0.5,0.5,-0.5, 0,0,-1, 0,0,
+         0.5,-0.5,0.5, 1,0,0, 0,1,   0.5,-0.5,-0.5, 1,0,0, 1,1,  0.5,0.5,-0.5, 1,0,0, 1,0,
+         0.5,-0.5,0.5, 1,0,0, 0,1,   0.5,0.5,-0.5, 1,0,0, 1,0,   0.5,0.5,0.5, 1,0,0, 0,0,
+        -0.5,-0.5,-0.5, -1,0,0, 0,1, -0.5,-0.5,0.5, -1,0,0, 1,1, -0.5,0.5,0.5, -1,0,0, 1,0,
+        -0.5,-0.5,-0.5, -1,0,0, 0,1, -0.5,0.5,0.5, -1,0,0, 1,0,  -0.5,0.5,-0.5, -1,0,0, 0,0,
+      ]);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+      gl.bindVertexArray(null);
+      return { vao, count: 36 };
+    }
+    function createQuadVAO() {
+      const v = new Float32Array([-0.5,-0.5,0,1, 0.5,-0.5,1,1, 0.5,0.5,1,0, -0.5,-0.5,0,1, 0.5,0.5,1,0, -0.5,0.5,0,0]);
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      gl.bindVertexArray(null);
+      return { vao, count: 6 };
+    }
+    const cubeGeo = createCubeVAO();
+    const quadGeo = createQuadVAO();
+
+    // =========================================================================
+    // 4. HIGH-CRAFT 32x32 HD-2D PIXEL TEXTURES & DYNAMIC PAPER-DOLL HERO
+    // =========================================================================
+    function makePixelTex(w, h, fn, repeat = false) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; fn(ctx, w, h);
+      const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      return t;
+    }
+    function updateTexFromCanvas(tex, c) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    }
+
+    const TEX = {
+      grass: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#2d5740'; ctx.fillRect(0, 0, 32, 32);
+        // Subtle clover & pixel grass blades
+        for (let i = 0; i < 48; i++) {
+          const x = (i * 19 + 3) % 30, y = (i * 13 + 5) % 24;
+          ctx.fillStyle = i % 3 === 0 ? '#46825c' : (i % 2 === 0 ? '#3a6e4e' : '#234432');
+          ctx.fillRect(x, y, 2, 2);
+        }
+        // Rich soil edge skirt for vertical sides
+        ctx.fillStyle = '#63452e'; ctx.fillRect(0, 24, 32, 8);
+        ctx.fillStyle = '#4e3522'; ctx.fillRect(0, 29, 32, 3);
+        for (let x = 0; x < 32; x += 4) { ctx.fillStyle = '#3a6e4e'; ctx.fillRect(x, 24, 3, (x % 8 === 0) ? 3 : 2); }
+      }, true),
+      dirt: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#664832'; ctx.fillRect(0, 0, 32, 32);
+        for (let i = 0; i < 42; i++) {
+          const x = (i * 17 + 2) % 29, y = (i * 23 + 4) % 29;
+          ctx.fillStyle = i % 3 === 0 ? '#7d5a3f' : '#523826';
+          ctx.fillRect(x, y, 3, 2);
+        }
+      }, true),
+      stone: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#364154'; ctx.fillRect(0, 0, 32, 32);
+        const bricks = [[1,1,14,13],[17,1,14,13],[8,16,15,14],[0,16,7,14],[24,16,8,14]];
+        bricks.forEach(([x,y,w,h]) => {
+          ctx.fillStyle = '#526178'; ctx.fillRect(x,y,w,h);
+          ctx.fillStyle = '#6c7e99'; ctx.fillRect(x,y,w,2); ctx.fillRect(x,y,2,h);
+          ctx.fillStyle = '#404d61'; ctx.fillRect(x,y+h-2,w,2);
+        });
+        ctx.fillStyle = '#4d7c0f'; ctx.fillRect(14, 14, 4, 3); ctx.fillRect(2, 28, 4, 2);
+      }, true),
+      obsidian: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#1b182d'; ctx.fillRect(0, 0, 32, 32);
+        ctx.fillStyle = '#2d2648'; ctx.fillRect(1, 1, 14, 14); ctx.fillRect(17, 17, 14, 14);
+        ctx.fillStyle = '#26203d'; ctx.fillRect(17, 1, 14, 14); ctx.fillRect(1, 17, 14, 14);
+        // Gold rune filigree border!
+        ctx.fillStyle = '#b45309'; ctx.fillRect(0, 15, 32, 2); ctx.fillRect(15, 0, 2, 32);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(14, 14, 4, 4);
+      }, true),
+      wood: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#694327'; ctx.fillRect(0, 0, 32, 32);
+        for (let y = 0; y < 32; y += 8) {
+          ctx.fillStyle = '#825533'; ctx.fillRect(0, y + 1, 32, 5);
+          ctx.fillStyle = '#996740'; ctx.fillRect(0, y + 1, 32, 1);
+          ctx.fillStyle = '#472c18'; ctx.fillRect(0, y + 7, 32, 1);
+          ctx.fillStyle = '#334155'; ctx.fillRect((y * 3 + 6) % 26, y + 3, 2, 2); // iron rivets!
+        }
+      }, true),
+      platform: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#7c5130'; ctx.fillRect(0, 0, 32, 32);
+        ctx.fillStyle = '#a36e43'; ctx.fillRect(2, 2, 28, 10); ctx.fillRect(2, 18, 28, 10);
+        ctx.fillStyle = '#472c18'; ctx.fillRect(0, 14, 32, 3); ctx.fillRect(6, 0, 3, 32); ctx.fillRect(23, 0, 3, 32);
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(7, 4, 2, 2); ctx.fillRect(24, 4, 2, 2);
+      }, true),
+      glass: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = 'rgba(186,230,253,0.26)'; ctx.fillRect(0, 0, 32, 32);
+        ctx.strokeStyle = 'rgba(224,242,254,0.92)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, 29, 29);
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        for (let i = 0; i < 6; i++) { ctx.fillRect(5 + i*2, 11 - i, 2, 2); ctx.fillRect(15 + i*2, 25 - i, 2, 2); }
+      }, true),
+      leaves: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#14532d'; ctx.fillRect(0, 0, 32, 32);
+        for (let i = 0; i < 64; i++) {
+          const x = (i * 11 + 3) % 28, y = (i * 17 + 5) % 28;
+          ctx.fillStyle = i % 4 === 0 ? '#4ade80' : (i % 2 === 0 ? '#22c55e' : '#166534');
+          ctx.fillRect(x, y, 4, 3);
+        }
+      }, true),
+      iron: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(1, 1, 14, 3);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 13, 16, 3);
+      }, true),
+      crystal: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(2, 1, 5, 14);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(10, 0, 6, 16);
+      }, true),
+      mirror: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = '#bae6fd'; ctx.fillRect(2, 2, 12, 12);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(3, 3, 4, 10); ctx.fillRect(9, 5, 2, 6);
+      }, true),
+      prism: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = '#f87171'; ctx.fillRect(0, 0, 6, 16);
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(6, 0, 5, 16);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(11, 0, 5, 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(2, 2, 2, 12);
+      }, true),
+      gridTile: makePixelTex(16, 16, (ctx) => {
+        ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, 0, 16, 16);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, 15, 15);
+      }),
+      // Dynamic Paper-Doll Hero Texture (redrawn whenever equipment changes!)
+      hero: makePixelTex(32, 32, () => {}),
+      // 32x32 Crystal Slime
+      slime: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#16a34a'; ctx.fillRect(6, 14, 20, 13); ctx.fillRect(9, 10, 14, 5);
+        ctx.fillStyle = '#4ade80'; ctx.fillRect(8, 12, 15, 10);
+        ctx.fillStyle = '#bbf7d0'; ctx.fillRect(10, 13, 5, 4); // crystal specular highlight
+        ctx.fillStyle = '#052e16'; ctx.fillRect(11, 18, 3, 4); ctx.fillRect(19, 18, 3, 4);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(12, 18, 1, 2); ctx.fillRect(20, 18, 1, 2);
+      }),
+      // 32x32 Shadow Stalker
+      stalker: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#1e1b4b'; ctx.fillRect(9, 4, 14, 9); ctx.fillRect(8, 12, 16, 13);
+        ctx.fillStyle = '#4c1d95'; ctx.fillRect(10, 13, 12, 11);
+        ctx.fillStyle = '#f0abfc'; ctx.fillRect(12, 8, 3, 2); ctx.fillRect(18, 8, 3, 2); // glowing eyes
+        ctx.fillStyle = '#312e81'; ctx.fillRect(7, 24, 5, 6); ctx.fillRect(14, 24, 4, 7); ctx.fillRect(20, 24, 5, 5);
+        ctx.fillStyle = '#e879f9'; ctx.fillRect(3, 16, 6, 2); ctx.fillRect(23, 16, 6, 2); // twin glowing daggers
+      }),
+      // 32x32 Ancient Stone Golem
+      golem: makePixelTex(32, 32, (ctx) => {
+        ctx.fillStyle = '#334155'; ctx.fillRect(6, 5, 20, 16);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(8, 6, 16, 6);
+        ctx.fillStyle = '#475569'; ctx.fillRect(2, 9, 5, 15); ctx.fillRect(25, 9, 5, 15);
+        ctx.fillStyle = '#4d7c0f'; ctx.fillRect(8, 5, 7, 3); ctx.fillRect(18, 6, 5, 3);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(11, 10, 10, 4);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(14, 11, 4, 2);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(8, 21, 6, 9); ctx.fillRect(18, 21, 6, 9);
+      }),
+      // 48x48 BOSS: Solaris, Prism Colossus!
+      boss: makePixelTex(48, 48, (ctx) => {
+        // Floating Prismatic Crystal Wings!
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(2, 8, 7, 18); ctx.fillStyle = '#bae6fd'; ctx.fillRect(4, 10, 3, 14);
+        ctx.fillStyle = '#f43f5e'; ctx.fillRect(39, 8, 7, 18); ctx.fillStyle = '#fecdd3'; ctx.fillRect(41, 10, 3, 14);
+        // Crown & Obsidian Armor Body
+        ctx.fillStyle = '#fbbf24'; ctx.fillRect(16, 2, 16, 5); ctx.fillRect(18, 0, 3, 4); ctx.fillRect(27, 0, 3, 4); ctx.fillRect(22, 0, 4, 5);
+        ctx.fillStyle = '#1e1b4b'; ctx.fillRect(11, 7, 26, 24);
+        ctx.fillStyle = '#312e81'; ctx.fillRect(14, 9, 20, 19);
+        // Golden Pauldrons
+        ctx.fillStyle = '#d97706'; ctx.fillRect(8, 10, 6, 10); ctx.fillRect(34, 10, 6, 10);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(9, 11, 4, 3); ctx.fillRect(35, 11, 4, 3);
+        // Blazing Prism Core Chest & Visor
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(17, 12, 14, 4);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(18, 13, 12, 2);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(20, 19, 8, 8);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(22, 21, 4, 4);
+        // Hovering Armored Greaves
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(13, 31, 8, 13); ctx.fillRect(27, 31, 8, 13);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(14, 35, 6, 2); ctx.fillRect(28, 35, 6, 2);
+      }),
+      glow: makePixelTex(32, 32, (ctx) => {
+        const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.38, 'rgba(255,255,255,0.65)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32);
+      }),
+      slash: makePixelTex(32, 32, (ctx) => {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(16, 16, 11, -1.15, 1.15); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(16, 16, 11, -0.95, 0.95); ctx.stroke();
+      }),
+      ring: makePixelTex(32, 32, (ctx) => {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(16, 16, 13, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI * 2); ctx.fill();
+      }),
+    };
+
+    // =========================================================================
+    // 5. COMPLETE 9-SLOT RPG EQUIPMENT, AFFIX, SET BONUS & LIGHT FORGE SYSTEM
+    // =========================================================================
+    const RARITIES = [
+      { id: 0, name: '普通', color: '#cbd5e1', mult: 1.0, affixes: 1 },
+      { id: 1, name: '精良', color: '#4ade80', mult: 1.18, affixes: 2 },
+      { id: 2, name: '稀有', color: '#38bdf8', mult: 1.38, affixes: 3 },
+      { id: 3, name: '史诗', color: '#c084fc', mult: 1.65, affixes: 4 },
+      { id: 4, name: '遗迹圣物', color: '#fbbf24', mult: 2.0, affixes: 4 },
+    ];
+    const SETS = {
+      none: { name: '无套装', col: '#2563eb' },
+      gale: { name: '疾风游侠套', col: '#10b981', b2: '移速+15% · 闪避耗耐-25%', b3: '极限闪避后4秒暴击率+50%' },
+      warden: { name: '晶钢卫士套', col: '#94a3b8', b2: '生命+45 · 护甲+12', b3: '受击触发25%护盾减伤并反震' },
+      arcanist: { name: '星棱奥术套', col: '#a855f7', b2: '技能冷却-25% · 元素伤+20%', b3: '释放武器技追加2枚追踪星弹' },
+    };
+    const WEAPON_TEMPLATES = [
+      { kind: 'katana', name: '流光太刀', baseAtk: 24, skillName: '居合瞬斩', desc: '快节奏三段连斩 · 右键瞬移穿透斩' },
+      { kind: 'greatsword', name: '裂岩重剑', baseAtk: 42, skillName: '裂地破甲震', desc: '宽弧重劈霸体 · 右键范围砸地冲击波' },
+      { kind: 'gun', name: '星辉魔导铳', baseAtk: 22, skillName: '滑步扇形齐射', desc: '移动风筝射击 · 右键后跃5发散射' },
+      { kind: 'staff', name: '绯红奥术杖', baseAtk: 26, skillName: '星陨法阵爆破', desc: '双追踪奥术弹 · 右键定点召唤陨爆' },
+    ];
+    const ACC_TEMPLATES = [
+      { effect: 'double_jump', name: '风行羽靴', desc: '解锁【空中二段跳】，立体机动质变' },
+      { effect: 'dash_nova', name: '相位残影环', desc: '冲刺残影爆炸造成范围奥术伤害' },
+      { effect: 'crit_heal', name: '嗜血魔晶核', desc: '暴击命中回复 6 点生命' },
+      { effect: 'beacon_amp', name: '聚能棱镜坠', desc: '信标附魔时长翻倍且增伤再 +20%' },
+      { effect: 'haste', name: '极速齿轮徽', desc: '攻击速度 +22%，移动速度 +10%' },
+    ];
+    const AFFIX_POOL = [
+      { key: 'atk', label: '攻击力', min: 4, max: 16, unit: '' },
+      { key: 'crit', label: '暴击率', min: 4, max: 14, unit: '%' },
+      { key: 'critDmg', label: '暴击伤害', min: 14, max: 42, unit: '%' },
+      { key: 'atkSpd', label: '攻击速度', min: 6, max: 20, unit: '%' },
+      { key: 'moveSpd', label: '移动速度', min: 5, max: 14, unit: '%' },
+      { key: 'hp', label: '最大生命', min: 15, max: 55, unit: '' },
+      { key: 'armor', label: '护甲值', min: 3, max: 12, unit: '' },
+      { key: 'lifesteal', label: '攻击吸血', min: 2, max: 7, unit: '%' },
+      { key: 'cdr', label: '冷却缩减', min: 6, max: 18, unit: '%' },
+    ];
+    const CORE_INFO = {
+      0: { name: '', col: '#ffffff', tag: '' },
+      1: { name: '炽焰红核', col: '#f87171', tag: '🔥炽焰', desc: '伤害+20%并附带灼烧火花' },
+      2: { name: '生命翠核', col: '#4ade80', tag: '🌿生命', desc: '每次命中回复3生命' },
+      4: { name: '霜寒蓝核', col: '#38bdf8', tag: '❄霜寒', desc: '命中减速敌人40%' },
+      5: { name: '奥术紫核', col: '#c084fc', tag: '⚡奥术', desc: '暴击率+12% · 暴伤+25%' },
+    };
+
+    let nextItemId = 100;
+    function rollAffixes(rarityId) {
+      const cnt = RARITIES[rarityId].affixes;
+      const pool = [...AFFIX_POOL].sort(() => Math.random() - 0.5).slice(0, cnt);
+      const scale = 0.75 + rarityId * 0.22;
+      return pool.map(a => ({
+        key: a.key, label: a.label, unit: a.unit,
+        val: Math.max(a.min, Math.round((a.min + Math.random() * (a.max - a.min)) * scale)),
+      }));
+    }
+
+    function generateItem(category, forcedRarity = null) {
+      let r = forcedRarity;
+      if (r === null) {
+        const roll = Math.random() * 100;
+        r = roll < 32 ? 0 : roll < 64 ? 1 : roll < 86 ? 2 : roll < 96 ? 3 : 4;
+      }
+      const rm = RARITIES[r];
+      const prefixes = ['学徒','淬光','星辉','秘银','棱镜圣'];
+      if (category === 'weapon') {
+        const tpl = WEAPON_TEMPLATES[Math.floor(Math.random() * WEAPON_TEMPLATES.length)];
+        return {
+          id: nextItemId++, slot: 'weapon', weaponKind: tpl.kind, rarity: r, set: 'none',
+          name: `${prefixes[r]}·${tpl.name}`, skillName: tpl.skillName, desc: tpl.desc,
+          atk: Math.round(tpl.baseAtk * rm.mult), hp: 0, armor: 0,
+          affixes: rollAffixes(r), lightCore: r >= 4 ? [1,4,5][Math.floor(Math.random()*3)] : 0,
+        };
+      } else if (category === 'armor') {
+        const slots = ['helmet','chest','boots'];
+        const sNames = { helmet: '头盔', chest: '胸甲', boots: '战靴' };
+        const s = slots[Math.floor(Math.random() * slots.length)];
+        const setKeys = ['gale', 'warden', 'arcanist'];
+        const sk = setKeys[Math.floor(Math.random() * setKeys.length)];
+        const baseHp = s === 'chest' ? 32 : 20;
+        const baseAr = s === 'chest' ? 8 : 5;
+        return {
+          id: nextItemId++, slot: s, weaponKind: null, rarity: r, set: sk,
+          name: `${SETS[sk].name.slice(0,2)}·${sNames[s]}`,
+          atk: 0, hp: Math.round(baseHp * rm.mult), armor: Math.round(baseAr * rm.mult),
+          affixes: rollAffixes(r), lightCore: 0,
+        };
+      } else {
+        const tpl = ACC_TEMPLATES[Math.floor(Math.random() * ACC_TEMPLATES.length)];
+        return {
+          id: nextItemId++, slot: 'accessory', weaponKind: null, rarity: r, set: 'none',
+          name: `${prefixes[r]}·${tpl.name}`, effect: tpl.effect, desc: tpl.desc,
+          atk: 0, hp: Math.round(10 * rm.mult), armor: 0,
+          affixes: rollAffixes(r), lightCore: 0,
+        };
+      }
+    }
+
+    // Player Equipment State
+    const equipped = {
+      mainWeapon: { id: 1, slot: 'weapon', weaponKind: 'katana', rarity: 1, set: 'none', name: '淬光·流光太刀', skillName: '居合瞬斩', desc: '快节奏三段连斩 · 右键瞬移穿透斩', atk: 28, hp: 0, armor: 0, affixes: [{ key:'crit', label:'暴击率', val:8, unit:'%' },{ key:'atkSpd', label:'攻击速度', val:10, unit:'%' }], lightCore: 0 },
+      subWeapon: { id: 2, slot: 'weapon', weaponKind: 'gun', rarity: 1, set: 'none', name: '淬光·星辉魔导铳', skillName: '滑步扇形齐射', desc: '移动风筝射击 · 右键后跃5发散射', atk: 26, hp: 0, armor: 0, affixes: [{ key:'crit', label:'暴击率', val:10, unit:'%' },{ key:'moveSpd', label:'移动速度', val:8, unit:'%' }], lightCore: 0 },
+      helmet: { id: 3, slot: 'helmet', rarity: 1, set: 'gale', name: '疾风·兜帽', atk: 0, hp: 22, armor: 5, affixes: [{ key:'moveSpd', label:'移动速度', val:6, unit:'%' }], lightCore: 0 },
+      chest: { id: 4, slot: 'chest', rarity: 1, set: 'gale', name: '疾风·轻甲', atk: 0, hp: 36, armor: 8, affixes: [{ key:'hp', label:'最大生命', val:20, unit:'' }], lightCore: 0 },
+      boots: null,
+      acc1: null,
+      acc2: null,
+      acc3: null,
+    };
+    let activeWeaponSlot = 'mainWeapon'; // 'mainWeapon' | 'subWeapon'
+    let manaShards = 45;
+    const inventory = [
+      // Starter goodies so the user can immediately experience equipping Double-Jump Boots & Greatsword/Staff!
+      { id: 10, slot: 'accessory', rarity: 2, set: 'none', name: '星辉·风行羽靴', effect: 'double_jump', desc: '解锁【空中二段跳】，立体机动质变', atk: 0, hp: 14, armor: 2, affixes: [{ key:'moveSpd', label:'移动速度', val:10, unit:'%' },{ key:'crit', label:'暴击率', val:6, unit:'%' }], lightCore: 0 },
+      { id: 11, slot: 'weapon', weaponKind: 'greatsword', rarity: 2, set: 'none', name: '星辉·裂岩重剑', skillName: '裂地破甲震', desc: '宽弧重劈霸体 · 右键范围砸地冲击波', atk: 58, hp: 0, armor: 0, affixes: [{ key:'atk', label:'攻击力', val:12, unit:'' },{ key:'critDmg', label:'暴击伤害', val:28, unit:'%' },{ key:'hp', label:'最大生命', val:30, unit:'' }], lightCore: 0 },
+      { id: 12, slot: 'weapon', weaponKind: 'staff', rarity: 2, set: 'none', name: '星辉·绯红奥术杖', skillName: '星陨法阵爆破', desc: '双追踪奥术弹 · 右键定点召唤陨爆', atk: 36, hp: 0, armor: 0, affixes: [{ key:'cdr', label:'冷却缩减', val:14, unit:'%' },{ key:'crit', label:'暴击率', val:9, unit:'%' },{ key:'lifesteal', label:'攻击吸血', val:4, unit:'%' }], lightCore: 0 },
+      { id: 13, slot: 'boots', rarity: 2, set: 'gale', name: '疾风·行者战靴', atk: 0, hp: 26, armor: 6, affixes: [{ key:'moveSpd', label:'移动速度', val:9, unit:'%' },{ key:'crit', label:'暴击率', val:6, unit:'%' }], lightCore: 0 },
+    ];
+
+    let heroStats = {};
+    function activeWeaponItem() { return equipped[activeWeaponSlot] || equipped.mainWeapon; }
+
+    function recomputeHeroStats() {
+      const s = { atk: 12, maxHp: 120, armor: 2, crit: 8, critDmg: 150, atkSpd: 100, moveSpd: 100, lifesteal: 0, cdr: 0, sets: { gale: 0, warden: 0, arcanist: 0 }, effects: new Set() };
+      const activeW = activeWeaponItem();
+      const gearList = [activeW, equipped.helmet, equipped.chest, equipped.boots, equipped.acc1, equipped.acc2, equipped.acc3].filter(Boolean);
+
+      for (const it of gearList) {
+        s.atk += it.atk || 0;
+        s.maxHp += it.hp || 0;
+        s.armor += it.armor || 0;
+        if (it.set && it.set !== 'none') s.sets[it.set]++;
+        if (it.effect) s.effects.add(it.effect);
+        for (const af of (it.affixes || [])) {
+          if (af.key === 'atk') s.atk += af.val;
+          if (af.key === 'crit') s.crit += af.val;
+          if (af.key === 'critDmg') s.critDmg += af.val;
+          if (af.key === 'atkSpd') s.atkSpd += af.val;
+          if (af.key === 'moveSpd') s.moveSpd += af.val;
+          if (af.key === 'hp') s.maxHp += af.val;
+          if (af.key === 'armor') s.armor += af.val;
+          if (af.key === 'lifesteal') s.lifesteal += af.val;
+          if (af.key === 'cdr') s.cdr += af.val;
+        }
+        if (it.lightCore === 5) { s.crit += 12; s.critDmg += 25; }
+      }
+      if (s.sets.gale >= 2) s.moveSpd += 15;
+      if (s.sets.warden >= 2) { s.maxHp += 45; s.armor += 12; }
+      if (s.sets.arcanist >= 2) s.cdr += 25;
+      if (s.effects.has('haste')) { s.atkSpd += 22; s.moveSpd += 10; }
+      s.crit = Math.min(100, s.crit);
+      s.cdr = Math.min(60, s.cdr);
+      heroStats = s;
+      player.maxHp = s.maxHp;
+      player.hp = Math.min(player.hp, player.maxHp);
+      rebuildHeroSprite();
+    }
+
+    // Dynamic 32x32 Paper-Doll Hero Sprite (Visually reflects equipped Armor Set & Weapon + Core Glow!)
+    function rebuildHeroSprite() {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      const chestSet = equipped.chest ? equipped.chest.set : 'none';
+      const cloakCol = chestSet === 'gale' ? '#10b981' : chestSet === 'warden' ? '#94a3b8' : chestSet === 'arcanist' ? '#9333ea' : '#2563eb';
+      const cloakDark = chestSet === 'gale' ? '#047857' : chestSet === 'warden' ? '#475569' : chestSet === 'arcanist' ? '#581c87' : '#1e3a8a';
+      const trimCol = equipped.helmet && equipped.helmet.rarity >= 3 ? '#fbbf24' : '#f59e0b';
+
+      // Hood / Helmet
+      ctx.fillStyle = cloakDark; ctx.fillRect(10, 3, 12, 6); ctx.fillRect(9, 7, 14, 3);
+      ctx.fillStyle = trimCol; ctx.fillRect(10, 7, 12, 1);
+      // Face
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(12, 9, 8, 5);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(17, 10, 2, 2);
+      // Fluttering Scarf
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(10, 14, 11, 2); ctx.fillRect(5, 15, 6, 3); ctx.fillRect(2, 17, 4, 2);
+      // Cloak & Torso
+      ctx.fillStyle = cloakCol; ctx.fillRect(9, 16, 13, 9);
+      ctx.fillStyle = cloakDark; ctx.fillRect(9, 16, 4, 9);
+      ctx.fillStyle = trimCol; ctx.fillRect(10, 20, 11, 2);
+      // Boots (golden glow if Feather Boots equipped!)
+      ctx.fillStyle = heroStats.effects && heroStats.effects.has('double_jump') ? '#fbbf24' : '#334155';
+      ctx.fillRect(10, 25, 4, 5); ctx.fillRect(17, 25, 4, 5);
+
+      // Draw actual equipped Weapon!
+      const w = activeWeaponItem();
+      const coreCol = (w && w.lightCore) ? CORE_INFO[w.lightCore].col : (w && w.rarity >= 4 ? '#fbbf24' : '#e2e8f0');
+      if (!w || w.weaponKind === 'katana') {
+        ctx.fillStyle = coreCol; ctx.fillRect(23, 7, 2, 15); ctx.fillRect(24, 5, 2, 4);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(21, 20, 6, 2);
+      } else if (w.weaponKind === 'greatsword') {
+        ctx.fillStyle = coreCol; ctx.fillRect(22, 4, 5, 17); ctx.fillStyle = '#ffffff'; ctx.fillRect(23, 6, 2, 13);
+        ctx.fillStyle = '#d97706'; ctx.fillRect(20, 20, 9, 2);
+      } else if (w.weaponKind === 'gun') {
+        ctx.fillStyle = '#475569'; ctx.fillRect(21, 16, 9, 4);
+        ctx.fillStyle = coreCol; ctx.fillRect(25, 16, 5, 2);
+        ctx.fillStyle = '#92400e'; ctx.fillRect(21, 19, 3, 4);
+      } else {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(23, 9, 2, 18);
+        ctx.fillStyle = coreCol; ctx.fillRect(21, 5, 6, 6); ctx.fillStyle = '#ffffff'; ctx.fillRect(23, 7, 2, 2);
+      }
+
+      updateTexFromCanvas(TEX.hero, c);
+      // Mirror onto Character Sheet preview canvas!
+      const pv = document.getElementById('heroPreviewCanvas');
+      if (pv) { const pctx = pv.getContext('2d'); pctx.imageSmoothingEnabled = false; pctx.clearRect(0,0,64,64); pctx.drawImage(c, 0, 0, 64, 64); }
+    }
+
+    // =========================================================================
+    // 6. EXPANDED 22x9x22 HD-2D ATOMIC VOXEL WORLD + LIGHT-COLOR ENGINE
+    // =========================================================================
+    const VW = 22, VH = 9, VD = 22;
+    const HALF_X = VW / 2, HALF_Z = VD / 2;
+    const BLK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, PLATFORM:5, GLASS:6, CRYSTAL:7, MIRROR:8, PRISM:9, BEACON:10, TORCH:11, OBSIDIAN:12, FORGE:13 };
+    const BLK_NAMES = ['空气','草方块','泥土','石砖','原木','单向平台','透光玻璃','魔晶光源','45°反射镜','分光棱镜','色频信标','火把','圣殿黑曜石','光铸锻造台'];
+    const DIR_LIST = [{ name:'北↑', dx:0, dz:-1 }, { name:'东→', dx:1, dz:0 }, { name:'南↓', dx:0, dz:1 }, { name:'西←', dx:-1, dz:0 }];
+    const SHAPE_NAMES = ['完整块', '半砖', '立柱'];
+    const COLOR_META = {
+      0: { name:'任意色', rgb:[0.95,0.95,0.98] }, 1: { name:'炽焰红', rgb:[1.0,0.3,0.28] },
+      2: { name:'生命绿', rgb:[0.22,0.92,0.42] }, 4: { name:'霜寒蓝', rgb:[0.22,0.74,1.0] },
+      3: { name:'琥珀黄', rgb:[1.0,0.85,0.22] },  6: { name:'翡翠青', rgb:[0.18,0.94,0.82] },
+      5: { name:'奥术紫', rgb:[0.82,0.34,1.0] },  7: { name:'复合白光', rgb:[0.98,0.99,1.0] },
+    };
+    const FILTER_CYCLE = [1, 2, 4, 5, 3, 6, 0];
+    function maskToRgb(m) { return (COLOR_META[m] || COLOR_META[7]).rgb; }
+    function splitMaskPower(mask, total) {
+      const cnt = ((mask&1)?1:0)+((mask&2)?1:0)+((mask&4)?1:0);
+      if (!cnt || total<=0) return { r:0,g:0,b:0 };
+      const s = Math.floor(total/cnt);
+      return { r:(mask&1)?s:0, g:(mask&2)?s:0, b:(mask&4)?s:0 };
+    }
+    function evalFilter(f, rgb) {
+      if (f===0) return rgb.r+rgb.g+rgb.b;
+      if (f===1) return rgb.r; if (f===2) return rgb.g; if (f===4) return rgb.b;
+      if (f===3) return (rgb.r&&rgb.g)?Math.min(rgb.r,rgb.g)*2:0;
+      if (f===6) return (rgb.g&&rgb.b)?Math.min(rgb.g,rgb.b)*2:0;
+      if (f===5) return (rgb.r&&rgb.b)?Math.min(rgb.r,rgb.b)*2:0;
+      return (rgb.r&&rgb.g&&rgb.b)?Math.min(rgb.r,rgb.g,rgb.b)*3:0;
+    }
+
+    const TOTAL = VW * VH * VD;
+    const vType = new Uint8Array(TOTAL);
+    const vMeta = new Uint8Array(TOTAL);
+    const vFiber = new Uint8Array(TOTAL);
+    const lightR = new Uint16Array(TOTAL), lightG = new Uint16Array(TOTAL), lightB = new Uint16Array(TOTAL);
+    const fiberR = new Uint16Array(TOTAL), fiberG = new Uint16Array(TOTAL), fiberB = new Uint16Array(TOTAL);
+    let exposedList = []; // Cached visible voxel list for blazing 60 FPS!
+    let beamSegments = [];
+    let beaconEval = new Map();
+    let forgePos = { x: 6, y: 2, z: 14 };
+    let forgeLightState = { r: 0, g: 0, b: 0, total: 0, status: 0 };
+    const decorTrees = [[18,2,15],[19,2,11],[18,2,18],[2,2,18],[15,2,19],[2,2,9]];
+
+    function vIdx(x,y,z) { return (y*VD+z)*VW+x; }
+    function inBounds(x,y,z) { return x>=0&&x<VW&&y>=0&&y<VH&&z>=0&&z<VD; }
+    function getV(x,y,z) { return inBounds(x,y,z)?vType[vIdx(x,y,z)]:BLK.AIR; }
+    function getM(x,y,z) { return inBounds(x,y,z)?vMeta[vIdx(x,y,z)]:0; }
+    function setV(x,y,z,t,m=0) { if (!inBounds(x,y,z)) return; const i=vIdx(x,y,z); vType[i]=t; vMeta[i]=m; }
+    function setFiber(x,y,z,on) { if (!inBounds(x,y,z)) return; vFiber[vIdx(x,y,z)]=on?1:0; }
+    function isFullOpaque(t,m) { return (t===BLK.GRASS||t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN) && m===0; }
+    function addLightCell(i, rgb) { lightR[i]=Math.min(255,lightR[i]+rgb.r); lightG[i]=Math.min(255,lightG[i]+rgb.g); lightB[i]=Math.min(255,lightB[i]+rgb.b); }
+
+    function recomputeWorld() {
+      exposedList = [];
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        const i = vIdx(x,y,z), t = vType[i];
+        if (t === BLK.AIR) continue;
+        if (!isFullOpaque(t, vMeta[i])) { exposedList.push({ x, y, z, i }); continue; }
+        let exp = false;
+        for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+          const nx=x+dx, ny=y+dy, nz=z+dz;
+          if (!inBounds(nx,ny,nz) || !isFullOpaque(vType[vIdx(nx,ny,nz)], vMeta[vIdx(nx,ny,nz)])) { exp = true; break; }
+        }
+        if (exp) exposedList.push({ x, y, z, i });
+      }
+
+      lightR.fill(0); lightG.fill(0); lightB.fill(0);
+      fiberR.fill(0); fiberG.fill(0); fiberB.fill(0);
+      beamSegments = []; beaconEval.clear();
+
+      // Compile WDM Fiber Networks
+      const visN = new Uint8Array(TOTAL), cellToNet = new Int32Array(TOTAL).fill(-1), nets = [];
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        const si = vIdx(x,y,z);
+        if (!vFiber[si] || visN[si]) continue;
+        const nid = nets.length, net = { cells:[], r:0, g:0, b:0 }, q = [[x,y,z]];
+        visN[si] = 1;
+        while (q.length) {
+          const [cx,cy,cz] = q.shift(), ci = vIdx(cx,cy,cz);
+          cellToNet[ci] = nid; net.cells.push([cx,cy,cz,ci]);
+          for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+            const nx=cx+dx, ny=cy+dy, nz=cz+dz;
+            if (inBounds(nx,ny,nz)) { const ni=vIdx(nx,ny,nz); if (vFiber[ni]&&!visN[ni]) { visN[ni]=1; q.push([nx,ny,nz]); } }
+          }
+        }
+        nets.push(net);
+      }
+      function injectNet(nid, rgb) { if (nid<0) return; const n=nets[nid]; n.r=Math.max(n.r,rgb.r); n.g=Math.max(n.g,rgb.g); n.b=Math.max(n.b,rgb.b); }
+
+      const rayQ = [], visR = new Map();
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        const i = vIdx(x,y,z);
+        if (vType[i] === BLK.FORGE) forgePos = { x, y, z };
+        if (vType[i] !== BLK.CRYSTAL) continue;
+        const meta = vMeta[i], cm = (meta>>2)||1, dir = meta&3;
+        // Stage 1: Radiant Crystal Ambient Aura (radius 3)
+        for (let dz=-3;dz<=3;dz++) for (let dx=-3;dx<=3;dx++) {
+          const dist = Math.abs(dx)+Math.abs(dz);
+          if (dist===0 || dist>3) continue;
+          const nx=x+dx, nz=z+dz;
+          if (inBounds(nx,y,nz)) addLightCell(vIdx(nx,y,nz), splitMaskPower(cm, Math.round(((4-dist)/3)*46)));
+        }
+        const fRgb = splitMaskPower(cm, 82);
+        if (cellToNet[i]>=0) injectNet(cellToNet[i], fRgb);
+        for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+          const nx=x+dx,ny=y+dy,nz=z+dz;
+          if (inBounds(nx,ny,nz) && cellToNet[vIdx(nx,ny,nz)]>=0) injectNet(cellToNet[vIdx(nx,ny,nz)], fRgb);
+        }
+        rayQ.push({ x, y, z, dir, mask: cm, power: 92, depth: 0 });
+      }
+
+      while (rayQ.length) {
+        const r = rayQ.shift();
+        if (r.depth>28 || r.power<=4 || !r.mask) continue;
+        const rk = `${r.x},${r.y},${r.z},${r.dir},${r.mask}`;
+        if ((visR.get(rk)||0) >= r.power) continue;
+        visR.set(rk, r.power);
+        const d = DIR_LIST[r.dir]; let cx=r.x, cz=r.z, curP=r.power;
+        while (true) {
+          const nx=cx+d.dx, nz=cz+d.dz;
+          if (!inBounds(nx,r.y,nz)) {
+            if (cx!==r.x||cz!==r.z) beamSegments.push({ x1:r.x,y:r.y,z1:r.z,x2:cx,z2:cz,mask:r.mask,p1:r.power,p2:curP });
+            break;
+          }
+          const ni = vIdx(nx,r.y,nz), bt = vType[ni];
+          if (bt===BLK.AIR||bt===BLK.PLATFORM||bt===BLK.TORCH) {
+            curP = Math.max(0, curP - 8);
+            addLightCell(ni, splitMaskPower(r.mask, curP));
+            if (curP<=4) { beamSegments.push({ x1:r.x,y:r.y,z1:r.z,x2:nx,z2:nz,mask:r.mask,p1:r.power,p2:curP }); break; }
+            cx=nx; cz=nz; continue;
+          }
+          if (bt===BLK.GLASS) {
+            curP = Math.max(0, curP - 2);
+            addLightCell(ni, splitMaskPower(r.mask, curP));
+            if (curP<=4) break;
+            cx=nx; cz=nz; continue;
+          }
+          beamSegments.push({ x1:r.x,y:r.y,z1:r.z,x2:nx,z2:nz,mask:r.mask,p1:r.power,p2:curP });
+          addLightCell(ni, splitMaskPower(r.mask, curP));
+          if (bt===BLK.MIRROR) {
+            const slash = vMeta[ni]===0;
+            const nd = slash ? [1,0,3,2][r.dir] : [3,2,1,0][r.dir];
+            rayQ.push({ x:nx,y:r.y,z:nz,dir:nd,mask:r.mask,power:Math.max(0,curP-2),depth:r.depth+1 });
+          } else if (bt===BLK.PRISM) {
+            if (r.mask===7) {
+              const sp = Math.max(28, Math.round(curP*0.68));
+              rayQ.push({ x:nx,y:r.y,z:nz,dir:r.dir,mask:1,power:sp,depth:r.depth+1 });
+              rayQ.push({ x:nx,y:r.y,z:nz,dir:(r.dir+3)%4,mask:2,power:sp,depth:r.depth+1 });
+              rayQ.push({ x:nx,y:r.y,z:nz,dir:(r.dir+1)%4,mask:4,power:sp,depth:r.depth+1 });
+            } else rayQ.push({ x:nx,y:r.y,z:nz,dir:r.dir,mask:r.mask,power:curP,depth:r.depth+1 });
+          } else if (cellToNet[ni]>=0) injectNet(cellToNet[ni], splitMaskPower(r.mask, curP));
+          break;
+        }
+      }
+
+      for (const net of nets) {
+        if (!net.r&&!net.g&&!net.b) continue;
+        const rgb = { r:net.r, g:net.g, b:net.b };
+        for (const [cx,cy,cz,ci] of net.cells) {
+          fiberR[ci]=net.r; fiberG[ci]=net.g; fiberB[ci]=net.b;
+          if (vType[ci]===BLK.BEACON||vType[ci]===BLK.FORGE) addLightCell(ci, rgb);
+          for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
+            const nx=cx+dx,ny=cy+dy,nz=cz+dz;
+            if (inBounds(nx,ny,nz)) {
+              const ni = vIdx(nx,ny,nz);
+              if (vType[ni]===BLK.BEACON||vType[ni]===BLK.FORGE) addLightCell(ni, rgb);
+            }
+          }
+        }
+      }
+
+      // Evaluate Beacons & Base Light Forge!
+      for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        const i = vIdx(x,y,z);
+        if (vType[i] === BLK.BEACON) {
+          const f = vMeta[i], rgb = { r:lightR[i], g:lightG[i], b:lightB[i] };
+          const eff = evalFilter(f, rgb);
+          beaconEval.set(i, { filter:f, eff, status: eff>=60?2:(eff>=20?1:0), rgb, x, y, z });
+        }
+      }
+      const fi = vIdx(forgePos.x, forgePos.y, forgePos.z);
+      const totF = lightR[fi] + lightG[fi] + lightB[fi];
+      forgeLightState = { r:lightR[fi], g:lightG[fi], b:lightB[fi], total:totF, status: totF>=60?2:(totF>=20?1:0) };
+      const fb = document.getElementById('forgePowerBadge');
+      if (fb) {
+        fb.textContent = forgeLightState.status===2 ? `⚡超频 (${totF})` : (forgeLightState.status===1 ? `✓运转 (${totF})` : '未供能');
+        fb.className = `font-mono font-bold ${forgeLightState.status===2?'text-amber-300':(forgeLightState.status===1?'text-emerald-300':'text-slate-400')}`;
+      }
+    }
+
+    function buildDemoWorld() {
+      vType.fill(0); vMeta.fill(0); vFiber.fill(0);
+      for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+        setV(x, 0, z, BLK.DIRT);
+        const isPlaza = x>=5 && x<=15 && z>=9 && z<=17;
+        const isNorthTemple = x>=5 && x<=16 && z>=1 && z<=6;
+        setV(x, 1, z, isNorthTemple ? BLK.OBSIDIAN : (isPlaza ? BLK.STONE : BLK.GRASS));
+      }
+
+      // === ZONE 1 (SW: x=2..5, z=12..16): 2-Story Sanctuary Cabin (Auto-Cutaway!) & Light Forge ===
+      for (let z=12;z<=16;z++) for (let x=2;x<=5;x++) {
+        setV(x, 1, z, BLK.WOOD);
+        const edge = x===2||x===5||z===12||z===16;
+        if (edge) {
+          const door = (x===5 && z===14);
+          const win = (x===3 && z===16) || (x===5 && z===13);
+          if (!door) setV(x, 2, z, win ? BLK.GLASS : BLK.STONE);
+          if (!door) setV(x, 3, z, BLK.WOOD);
+        }
+        setV(x, 4, z, BLK.WOOD, 1); // Roof slab
+      }
+      setV(3, 2, 13, BLK.TORCH);
+
+      // Light Forge right outside cabin door at (6, 2, 14) + Pure Red Crystal feeding Overclock power into it!
+      setV(6, 2, 14, BLK.FORGE);
+      setV(6, 2, 17, BLK.CRYSTAL, (1<<2)|0); // Pure Red shoots North directly into Forge -> OVERCLOCKED!
+      setV(6, 2, 16, BLK.GLASS); // Glass shield window!
+
+      // === ZONE 2 (Center Plaza): Prism Splitting + Glass + 45° Mirror + Color Mixing ===
+      setV(8, 2, 11, BLK.CRYSTAL, (7<<2)|1); // White Emitter -> East
+      setV(10, 2, 10, BLK.STONE); setV(10, 2, 11, BLK.GLASS); setV(10, 2, 12, BLK.STONE);
+      setV(12, 2, 11, BLK.PRISM); // Splits White into Red(E), Green(N), Blue(S)!
+      setV(14, 2, 11, BLK.BEACON, 1); // Red Beacon
+      setV(12, 2, 9, BLK.BEACON, 2);  // Green Beacon
+      setV(12, 2, 13, BLK.MIRROR, 1); // `\` Mirror reflects South Blue -> East!
+      setV(14, 2, 13, BLK.BEACON, 4); // Blue Beacon
+
+      // Purple Additive Mixing Beacon (South Plaza)
+      setV(9, 2, 16, BLK.CRYSTAL, (1<<2)|1);  // Red -> East
+      setV(11, 2, 18, BLK.CRYSTAL, (4<<2)|0); // Blue -> North
+      setV(11, 2, 16, BLK.BEACON, 5);         // Purple Beacon OVERCLOCKED!
+
+      // Embedded Floor Fiber Showcase (South-West y=1)
+      setFiber(6, 1, 17, true);
+      for (let x=6;x<=9;x++) setFiber(x, 1, 17, true);
+      setV(9, 2, 17, BLK.TORCH);
+
+      // === ZONE 3 (East): Terraria Multi-Tier One-Way Platforms ===
+      for (let x=16;x<=19;x++) {
+        setV(x, 3, 12, BLK.PLATFORM);
+        setV(x, 4, 10, BLK.PLATFORM);
+        setV(x, 5, 12, BLK.PLATFORM);
+      }
+
+      // === ZONE 4 (North: x=5..16, z=1..6): Raised Obsidian Boss Sanctuary! ===
+      for (let z=1;z<=6;z++) for (let x=5;x<=16;x++) setV(x, 2, z, BLK.OBSIDIAN);
+      // Wide grand steps leading up from Plaza (z=7)
+      for (let x=9;x<=12;x++) setV(x, 2, 7, BLK.STONE, 1); // half-slab steps!
+      // Ruin Boss Pillars & Twin Flaming Braziers
+      for (const [px,pz] of [[6,2],[15,2],[6,6],[15,6]]) {
+        setV(px, 3, pz, BLK.OBSIDIAN, 2); setV(px, 4, pz, BLK.OBSIDIAN, 2);
+      }
+      setV(8, 3, 6, BLK.TORCH); setV(13, 3, 6, BLK.TORCH);
+      setV(8, 3, 2, BLK.CRYSTAL, (4<<2)|2); setV(13, 3, 2, BLK.CRYSTAL, (1<<2)|2);
+
+      recomputeWorld();
+    }
+    buildDemoWorld();
+
+    // =========================================================================
+    // 7. PLAYER, ENEMIES, BOSS, LOOT DROPS & DEMO QUEST TRACKER
+    // =========================================================================
+    const keys = {};
+    let demoStarted = false;
+    let isBuildMode = false;
+    let isBlueprintMode = false;
+    let bpTab = 0, bpSliceY = 2, isOrtho = false, camLocked = false;
+    let selectedBlock = BLK.CRYSTAL, selectedColor = 1, selectedDir = 1, selectedShape = 0;
+    let bpCopySubMode = 'copy', dragStart = null, dragCur = null, isDragBp = false, dragRight = false, ghostRot = 0;
+    let savedBp = {
+      w: 3, h: 3, d: 3,
+      blocks: [
+        {x:0,y:0,z:0,t:BLK.STONE,m:0,f:0},{x:2,y:0,z:0,t:BLK.STONE,m:0,f:0},{x:0,y:0,z:2,t:BLK.STONE,m:0,f:0},{x:2,y:0,z:2,t:BLK.STONE,m:0,f:0},
+        {x:0,y:1,z:0,t:BLK.WOOD,m:2,f:0},{x:2,y:1,z:0,t:BLK.WOOD,m:2,f:0},{x:0,y:1,z:2,t:BLK.WOOD,m:2,f:0},{x:2,y:1,z:2,t:BLK.WOOD,m:2,f:0},
+        {x:0,y:2,z:0,t:BLK.WOOD,m:1,f:0},{x:1,y:2,z:0,t:BLK.WOOD,m:1,f:0},{x:2,y:2,z:0,t:BLK.WOOD,m:1,f:0},
+        {x:0,y:2,z:1,t:BLK.WOOD,m:1,f:0},{x:1,y:2,z:1,t:BLK.GLASS,m:0,f:0},{x:2,y:2,z:1,t:BLK.WOOD,m:1,f:0},
+        {x:0,y:2,z:2,t:BLK.WOOD,m:1,f:0},{x:1,y:2,z:2,t:BLK.WOOD,m:1,f:0},{x:2,y:2,z:2,t:BLK.WOOD,m:1,f:0},
+        {x:1,y:0,z:1,t:BLK.TORCH,m:0,f:0},
+      ]
+    };
+
+    const quests = {
+      slay2: { label: '击败晶林怪物', cur: 0, max: 2, done: false },
+      equip1: { label: '按 I 穿戴新装备/羽靴', done: false },
+      forge1: { label: '按 G 在光铸锻造台打铁', done: false },
+      bp1: { label: '按 Tab 体验正交蓝图', done: false },
+      boss1: { label: '北殿击败星棱巨像 Boss', done: false },
+    };
+    function renderQuests() {
+      const ul = document.getElementById('questList');
+      ul.innerHTML = [
+        quests.slay2.done ? `<li class="text-emerald-400 line-through">✓ 击败晶林怪物 (2/2)</li>` : `<li>○ 击败东侧晶林怪物 (${quests.slay2.cur}/2)</li>`,
+        quests.equip1.done ? `<li class="text-emerald-400 line-through">✓ 穿戴装备/二段跳羽靴</li>` : `<li>○ 按 [I] 穿戴背包里的羽靴或武器</li>`,
+        quests.forge1.done ? `<li class="text-emerald-400 line-through">✓ 光铸锻造台超频打造</li>` : `<li>○ 按 [G] 在超频锻造台打造/镶嵌</li>`,
+        quests.bp1.done ? `<li class="text-emerald-400 line-through">✓ 体验 90° 正交蓝图</li>` : `<li>○ 按 [Tab] 体验正交热力/暗线蓝图</li>`,
+        quests.boss1.done ? `<li class="text-amber-300 font-bold">★ 已征服星棱巨像 Boss!</li>` : `<li class="text-amber-200">👑 北上圣殿挑战星棱巨像 Boss</li>`,
+      ].join('');
+    }
+    renderQuests();
+
+    const cam = { yaw: 0.0, targetYaw: 0.0, pitch: 0.62, dist: 14.2, orthoHalf: 9.5, x: -2.0, y: 2.2, z: 3.0, shake: 0, viewProj: mat4Identity(), invViewProj: mat4Identity(), eye:[0,10,14], right:[1,0,0], up:[0,1,0] };
+    const player = {
+      x: -2.5, y: 2.0, z: 3.5, vx: 0, vy: 0, vz: 0, facingRight: true,
+      hp: 160, maxHp: 160, stamina: 100, maxStamina: 100,
+      comboStep: 0, comboReset: 0, attackCd: 0, attackAnim: 0, skillCd: 0,
+      dashTimer: 0, dashDirX: 0, dashDirZ: -1, iFrames: 0, coyote: 0, grounded: true,
+      airJumpsLeft: 0, plunge: false, dropThrough: 0, bufAtk: 0, bufDash: 0,
+      perfectCritTimer: 0, swapHasteTimer: 0, buffTimer: 0, buffColor: 1, buffName: '', hitFlash: 0, inRoofedSpace: false,
+    };
+    recomputeHeroStats();
+    player.hp = player.maxHp;
+
+    let mouseNdc = { x: 0, y: 0 }, mouseDownLeft = false, rayPick = { hit:null, place:null, sliceCell:null }, aimWorld = { x:0, y:2, z:3 };
+    let hitstop = 0, slowMo = 0;
+    let enemies = [], projectiles = [], particles = [], afterimages = [], slashes = [], runeZones = [], lootOrbs = [], flashLights = [];
+
+    function spawnWorldEnemies() {
+      enemies = [
+        // East Crystal Grove roaming monsters
+        { id:1, x: 6.2, y: 2.0, z: 2.5, vx:0, vz:0, hp: 110, maxHp: 110, kind: 'slime', name:'晶化史莱姆', r: 0.55, timer: 1.4, telegraph: 0, hitFlash: 0, slow: 0, facingRight: false },
+        { id:2, x: 7.4, y: 2.0, z: -0.5, vx:0, vz:0, hp: 150, maxHp: 150, kind: 'stalker', name:'暗影巡游者', r: 0.55, timer: 1.1, telegraph: 0, hitFlash: 0, slow: 0, facingRight: false },
+        { id:3, x: 5.5, y: 2.0, z: -2.0, vx:0, vz:0, hp: 230, maxHp: 230, kind: 'golem', name:'遗迹石傀儡', r: 0.72, timer: 1.6, telegraph: 0, hitFlash: 0, slow: 0, facingRight: false },
+        // North Obsidian Temple BOSS: Solaris, Prism Colossus!
+        { id:99, x: -0.5, y: 3.0, z: -7.2, vx:0, vz:0, hp: 900, maxHp: 900, kind: 'boss', name:'星棱巨像 · 索拉里斯', r: 1.1, timer: 1.8, telegraph: 0, atkType: 0, phase2: false, hitFlash: 0, slow: 0, facingRight: true, aggro: false },
+      ];
+    }
+    spawnWorldEnemies();
+
+    function projectToScreen(wx, wy, wz) {
+      const v = transformVec4(cam.viewProj, [wx, wy, wz, 1]);
+      if (v[3] <= 0.01) return null;
+      const sx = (v[0] / v[3] * 0.5 + 0.5) * 100;
+      const sy = (-v[1] / v[3] * 0.5 + 0.5) * 100;
+      return { sx, sy };
+    }
+    function spawnDmgNum(wx, wy, wz, text, color = '#ffffff', big = false) {
+      const p = projectToScreen(wx, wy, wz);
+      if (!p) return;
+      const el = document.createElement('div');
+      el.className = 'dmg-num';
+      el.style.left = `${p.sx}%`; el.style.top = `${p.sy}%`;
+      el.style.color = color; el.style.fontSize = big ? '18px' : '13px';
+      el.textContent = text;
+      document.getElementById('fxOverlay').appendChild(el);
+      setTimeout(() => el.remove(), 780);
+    }
+    function spawnCallout(text, color = '#fde047') {
+      const el = document.createElement('div');
+      el.className = 'callout-pop text-base sm:text-lg font-extrabold tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]';
+      el.style.color = color; el.textContent = text;
+      document.getElementById('fxOverlay').appendChild(el);
+      setTimeout(() => el.remove(), 1050);
+    }
+    function spawnParticles(x, y, z, col, count = 10, spd = 4.2) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random()*Math.PI*2, s = (0.3+Math.random()*0.7)*spd;
+        particles.push({ x, y, z, vx: Math.cos(a)*s, vy: 1.2+Math.random()*3.2, vz: Math.sin(a)*s, col, life: 0.35+Math.random()*0.3, maxLife: 0.65, size: 0.16+Math.random()*0.1 });
+      }
+    }
+    function addFlashLight(x, y, z, col, rad, life) { flashLights.push({ x, y, z, col, rad, life, maxLife: life }); }
+
+    function dropLootAt(x, y, z, isBoss = false) {
+      const shards = isBoss ? 65 : (12 + Math.floor(Math.random() * 10));
+      lootOrbs.push({ x: x - 0.3, y: y + 0.5, z, vy: 5.0, kind: 'shards', amount: shards, color: [0.3, 0.88, 1.0] });
+      const dropCount = isBoss ? 2 : 1;
+      for (let i = 0; i < dropCount; i++) {
+        const cat = ['weapon', 'armor', 'accessory'][Math.floor(Math.random() * 3)];
+        const item = generateItem(cat, isBoss ? (i === 0 ? 4 : 3) : null);
+        lootOrbs.push({ x: x + (i + 0.5) * 0.45, y: y + 0.6, z: z + (Math.random()-0.5)*0.4, vy: 5.5, kind: 'item', item, color: item.rarity>=4?[1,0.78,0.18]:(item.rarity>=3?[0.8,0.45,1]:[0.35,0.85,1]) });
+      }
+    }
+
+    // =========================================================================
+    // 8. VOXEL PHYSICS, AUTO-CUTAWAY & RAYCAST
+    // =========================================================================
+    function cellTopHeight(gx, gy, gz, prevFootY, allowPlat) {
+      const t = getV(gx, gy, gz);
+      if (t===BLK.AIR || t===BLK.TORCH) return -1;
+      if (t===BLK.PLATFORM) return (allowPlat && prevFootY >= gy + 0.06) ? gy + 0.25 : -1;
+      const isSlab = (t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN) && getM(gx,gy,gz)===1;
+      return gy + (isSlab ? 0.5 : 1.0);
+    }
+    function getSupportHeight(wx, wz, footY, allowPlat) {
+      let best = 0.0;
+      for (const [ox,oz] of [[0,0],[0.24,0],[-0.24,0],[0,0.24],[0,-0.24]]) {
+        const gx = Math.floor(wx+ox+HALF_X), gz = Math.floor(wz+oz+HALF_Z);
+        if (gx<0||gx>=VW||gz<0||gz>=VD) continue;
+        for (let gy=Math.min(VH-1, Math.floor(footY+0.52)); gy>=0; gy--) {
+          const top = cellTopHeight(gx, gy, gz, footY, allowPlat);
+          if (top>=0 && top<=footY+0.55) { if (top>best) best=top; break; }
+        }
+      }
+      return best;
+    }
+    function isBlockedHoriz(wx, wy, wz) {
+      for (const [ox,oz] of [[0.25,0.25],[-0.25,0.25],[0.25,-0.25],[-0.25,-0.25]]) {
+        const gx=Math.floor(wx+ox+HALF_X), gz=Math.floor(wz+oz+HALF_Z);
+        if (gx<0||gx>=VW||gz<0||gz>=VD) return true;
+        for (const ho of [0.56, 1.2]) {
+          const gy = Math.floor(wy+ho); if (gy<0||gy>=VH) continue;
+          const t = getV(gx,gy,gz);
+          if (t!==BLK.AIR && t!==BLK.PLATFORM && t!==BLK.TORCH) {
+            const isSlab = (t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN) && getM(gx,gy,gz)===1;
+            if (gy + (isSlab ? 0.5 : 1.0) > wy + 0.55) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function isBlockCutaway(gx, gy, gz) {
+      if (isBlueprintMode) return gy > bpSliceY;
+      if (isOrtho) return false;
+      const wx = gx - HALF_X + 0.5, wy = gy + 0.5, wz = gz - HALF_Z + 0.5;
+      if (player.inRoofedSpace && gy >= Math.floor(player.y) + 2 && Math.hypot(wx - player.x, wz - player.z) < 4.2) return true;
+      if (gy >= Math.floor(player.y) + 1) {
+        const vx = player.x-cam.eye[0], vy = (player.y+0.8)-cam.eye[1], vz = player.z-cam.eye[2];
+        const l2 = vx*vx+vy*vy+vz*vz || 1;
+        const t = ((wx-cam.eye[0])*vx + (wy-cam.eye[1])*vy + (wz-cam.eye[2])*vz) / l2;
+        if (t > 0.14 && t < 0.96) {
+          if (Math.hypot(wx-(cam.eye[0]+vx*t), wy-(cam.eye[1]+vy*t), wz-(cam.eye[2]+vz*t)) < 1.35) return true;
+        }
+      }
+      return false;
+    }
+
+    function updateRayPick() {
+      const pN = transformVec4(cam.invViewProj, [mouseNdc.x, mouseNdc.y, -1, 1]);
+      const pF = transformVec4(cam.invViewProj, [mouseNdc.x, mouseNdc.y,  1, 1]);
+      const o = [pN[0]/pN[3], pN[1]/pN[3], pN[2]/pN[3]];
+      const f = [pF[0]/pF[3], pF[1]/pF[3], pF[2]/pF[3]];
+      const d = [f[0]-o[0], f[1]-o[1], f[2]-o[2]];
+      const len = Math.hypot(d[0], d[1], d[2]) || 1; d[0]/=len; d[1]/=len; d[2]/=len;
+
+      if (Math.abs(d[1]) > 0.001) {
+        const tAim = (player.y + 0.4 - o[1]) / d[1];
+        if (tAim > 0) {
+          aimWorld.x = Math.max(-10.5, Math.min(10.5, o[0] + d[0]*tAim));
+          aimWorld.y = player.y;
+          aimWorld.z = Math.max(-10.5, Math.min(10.5, o[2] + d[2]*tAim));
+        }
+      }
+      if (isBlueprintMode) {
+        rayPick.sliceCell = null;
+        if (Math.abs(d[1]) > 0.001) {
+          const tPl = (bpSliceY + 0.5 - o[1]) / d[1];
+          if (tPl > -30) {
+            const gx = Math.floor(o[0]+d[0]*tPl+HALF_X), gz = Math.floor(o[2]+d[2]*tPl+HALF_Z);
+            if (inBounds(gx, bpSliceY, gz)) rayPick.sliceCell = rayPick.hit = rayPick.place = { x:gx, y:bpSliceY, z:gz };
+          }
+        }
+        return;
+      }
+      const gox=o[0]+HALF_X, goy=o[1], goz=o[2]+HALF_Z;
+      let tMin=0, tMax=65;
+      for (const [orig,dir,lim] of [[gox,d[0],VW],[goy,d[1],VH],[goz,d[2],VD]]) {
+        if (Math.abs(dir)<1e-6) { if (orig<0||orig>=lim) { rayPick.hit=rayPick.place=null; return; } }
+        else { let t1=(0-orig)/dir, t2=(lim-orig)/dir; if (t1>t2)[t1,t2]=[t2,t1]; tMin=Math.max(tMin,t1); tMax=Math.min(tMax,t2); }
+      }
+      if (tMin>tMax) { rayPick.hit=rayPick.place=null; return; }
+      const st = Math.max(0.01, tMin + 0.001);
+      let ix=Math.floor(gox+d[0]*st), iy=Math.floor(goy+d[1]*st), iz=Math.floor(goz+d[2]*st);
+      const sx=d[0]>=0?1:-1, sy=d[1]>=0?1:-1, sz=d[2]>=0?1:-1;
+      const tdx=Math.abs(d[0])<1e-6?1e9:Math.abs(1/d[0]), tdy=Math.abs(d[1])<1e-6?1e9:Math.abs(1/d[1]), tdz=Math.abs(d[2])<1e-6?1e9:Math.abs(1/d[2]);
+      let tmx=Math.abs(d[0])<1e-6?1e9:((sx>0?ix+1:ix)-(gox+d[0]*st))/d[0];
+      let tmy=Math.abs(d[1])<1e-6?1e9:((sy>0?iy+1:iy)-(goy+d[1]*st))/d[1];
+      let tmz=Math.abs(d[2])<1e-6?1e9:((sz>0?iz+1:iz)-(goz+d[2]*st))/d[2];
+      let nx=0, ny=1, nz=0;
+      for (let k=0;k<72;k++) {
+        if (inBounds(ix,iy,iz)) {
+          const t = getV(ix,iy,iz);
+          if (t!==BLK.AIR && !isBlockCutaway(ix,iy,iz)) {
+            rayPick.hit = { x:ix, y:iy, z:iz };
+            const px=ix+nx, py=iy+ny, pz=iz+nz;
+            rayPick.place = inBounds(px,py,pz) ? { x:px, y:py, z:pz } : null;
+            return;
+          }
+        }
+        if (tmx<tmy && tmx<tmz) { ix+=sx; tmx+=tdx; nx=-sx; ny=0; nz=0; }
+        else if (tmy<tmz) { iy+=sy; tmy+=tdy; nx=0; ny=-sy; nz=0; }
+        else { iz+=sz; tmz+=tdz; nx=0; ny=0; nz=-sz; }
+        if (ix<-1||ix>VW||iy<-1||iy>VH||iz<-1||iz>VD) break;
+      }
+      rayPick.hit = rayPick.place = null;
+    }
+
+    // =========================================================================
+    // 9. COMBAT ENGINE (4 Weapons + Affix Crits/Lifesteal/Set Bonuses + Boss!)
+    // =========================================================================
+    function getAimDir() { const dx=aimWorld.x-player.x, dz=aimWorld.z-player.z, d=Math.hypot(dx,dz)||1; return { dx:dx/d, dz:dz/d }; }
+
+    function damageEnemy(en, scaleMult, kx, kz, heavy = false) {
+      if (en.hp <= 0) return;
+      const w = activeWeaponItem();
+      const core = w ? w.lightCore : 0;
+      const beaconMult = player.buffTimer > 0 ? (heroStats.effects.has('beacon_amp') ? 1.65 : 1.45) : 1.0;
+      const coreMult = core === 1 ? 1.2 : 1.0;
+      const elemMult = heroStats.sets.arcanist >= 2 ? 1.2 : 1.0;
+
+      const critChance = heroStats.crit + (player.perfectCritTimer > 0 ? 50 : 0);
+      const isCrit = Math.random() * 100 < critChance;
+      const critMult = isCrit ? (heroStats.critDmg / 100) : 1.0;
+
+      const dmg = Math.max(4, Math.round(heroStats.atk * scaleMult * beaconMult * coreMult * elemMult * critMult));
+      en.hp = Math.max(0, en.hp - dmg);
+      en.hitFlash = 0.14;
+      if (en.kind !== 'boss') { en.vx += kx; en.vz += kz; }
+      if (en.kind === 'boss') en.aggro = true;
+      if (core === 4) en.slow = 2.2; // Frost core slows enemy!
+
+      // Lifesteal & Crit-Heal & Life Core!
+      let heal = 0;
+      if (heroStats.lifesteal > 0) heal += Math.round(dmg * heroStats.lifesteal / 100);
+      if (isCrit && heroStats.effects.has('crit_heal')) heal += 6;
+      if (core === 2) heal += 3;
+      if (heal > 0) {
+        player.hp = Math.min(player.maxHp, player.hp + heal);
+        if (heal >= 4) spawnDmgNum(player.x, player.y + 1.4, player.z, `+${heal}`, '#4ade80', false);
+      }
+
+      hitstop = Math.max(hitstop, heavy ? 0.062 : (isCrit ? 0.044 : 0.028));
+      cam.shake = Math.max(cam.shake, heavy ? 0.25 : (isCrit ? 0.14 : 0.08));
+      SFX.hit(isCrit);
+
+      const numCol = isCrit ? '#fde047' : (core ? CORE_INFO[core].col : '#ffffff');
+      spawnDmgNum(en.x + (Math.random()-0.5)*0.4, en.y + (en.kind==='boss'?2.6:1.5), en.z, isCrit ? `${dmg}!` : `${dmg}`, numCol, isCrit || heavy);
+      const pCol = core ? maskToRgb(core) : (isCrit ? [1,0.88,0.28] : [0.95,0.95,1]);
+      spawnParticles(en.x, en.y + 0.8, en.z, pCol, heavy ? 16 : 9, heavy ? 5.5 : 3.8);
+      addFlashLight(en.x, en.y + 1.0, en.z, pCol, 4.5, 0.12);
+
+      if (en.hp <= 0) {
+        dropLootAt(en.x, en.y, en.z, en.kind === 'boss');
+        spawnParticles(en.x, en.y + 1.0, en.z, [1, 0.85, 0.3], en.kind === 'boss' ? 45 : 22, 6.8);
+        if (en.kind === 'boss') {
+          SFX.boss();
+          quests.boss1.done = true; renderQuests();
+          spawnCallout('👑 讨伐成功！星棱巨像掉落遗迹圣物！', '#fbbf24');
+        } else {
+          quests.slay2.cur = Math.min(2, quests.slay2.cur + 1);
+          if (quests.slay2.cur >= 2) quests.slay2.done = true;
+          renderQuests();
+          spawnCallout(`✦ 击败 ${en.name}!`, '#38bdf8');
+        }
+      }
+    }
+
+    function hurtPlayer(rawDmg, attacker) {
+      if (player.iFrames > 0) return;
+      let dmg = Math.max(4, Math.round(rawDmg - heroStats.armor * 0.45));
+      if (heroStats.sets.warden >= 3) {
+        dmg = Math.round(dmg * 0.75);
+        spawnParticles(player.x, player.y + 0.8, player.z, [0.55, 0.88, 1.0], 14, 5.2);
+        if (attacker && attacker.hp > 0) damageEnemy(attacker, 0.8, 0, 0, false);
+      }
+      player.hp = Math.max(0, player.hp - dmg);
+      player.hitFlash = 0.2; player.iFrames = 0.55; cam.shake = Math.max(cam.shake, 0.2);
+      spawnDmgNum(player.x, player.y + 1.4, player.z, `-${dmg}`, '#fb7185', true);
+      if (player.hp <= 0) {
+        player.hp = player.maxHp; player.x = -2.5; player.y = 2.0; player.z = 3.5;
+        spawnCallout('✦ 魔晶庇护所重塑复活！', '#38bdf8');
+      }
+    }
+
+    function triggerPrimaryAttack() {
+      const w = activeWeaponItem();
+      const kind = w ? w.weaponKind : 'katana';
+      const core = w ? w.lightCore : 0;
+      const spdMult = heroStats.atkSpd / 100;
+      const { dx, dz } = getAimDir();
+      player.facingRight = (dx*cam.right[0]+dz*cam.right[2]) >= 0;
+
+      if (!player.grounded && player.vy < 1.2 && (kind === 'katana' || kind === 'greatsword')) {
+        player.vy = -15.5; player.plunge = true; player.attackCd = 0.35; SFX.slash(true); return;
+      }
+
+      const vfxCol = core ? maskToRgb(core) : (player.buffTimer > 0 ? maskToRgb(player.buffColor) : [0.55, 0.88, 1.0]);
+
+      if (kind === 'katana') {
+        player.comboStep = (player.comboStep % 3) + 1; player.comboReset = 0.85;
+        const fin = player.comboStep === 3;
+        player.attackCd = (fin ? 0.31 : 0.18) / spdMult; player.attackAnim = 0.15;
+        player.vx += dx * (fin ? 8.2 : 4.2); player.vz += dz * (fin ? 8.2 : 4.2);
+        SFX.slash(fin);
+        slashes.push({ x:player.x+dx*1.0, y:player.y+0.55, z:player.z+dz*1.0, angle:Math.atan2(dz,dx), size:fin?2.6:1.95, col:vfxCol, life:0.15, maxLife:0.15 });
+        enemies.forEach(en => {
+          if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z) < (fin?2.7:2.2)+en.r && Math.abs(en.y-player.y)<1.8)
+            damageEnemy(en, fin?1.45:0.9, dx*4.5, dz*4.5, fin);
+        });
+      } else if (kind === 'greatsword') {
+        player.comboStep = (player.comboStep % 2) + 1; player.comboReset = 1.0;
+        const fin = player.comboStep === 2;
+        player.attackCd = (fin ? 0.48 : 0.36) / spdMult; player.attackAnim = 0.22;
+        player.vx += dx * 5.0; player.vz += dz * 5.0;
+        SFX.slash(true);
+        slashes.push({ x:player.x+dx*1.2, y:player.y+0.6, z:player.z+dz*1.2, angle:Math.atan2(dz,dx), size:fin?3.5:2.9, col: core?vfxCol:[1.0,0.75,0.25], life:0.2, maxLife:0.2 });
+        enemies.forEach(en => {
+          if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z) < 3.1+en.r && Math.abs(en.y-player.y)<1.9)
+            damageEnemy(en, fin?1.75:1.25, dx*7.5, dz*7.5, true);
+        });
+      } else if (kind === 'gun') {
+        player.attackCd = 0.18 / spdMult; player.attackAnim = 0.1; SFX.gun();
+        projectiles.push({ fromPlayer:true, x:player.x+dx*0.5, y:player.y+0.65, z:player.z+dz*0.5, vx:dx*19, vz:dz*19, scale:0.82, col:vfxCol, homing:false, life:1.0, size:0.32 });
+      } else {
+        player.attackCd = 0.28 / spdMult; player.attackAnim = 0.14; SFX.magic();
+        const ba = Math.atan2(dz, dx);
+        for (const off of [-0.22, 0.22]) {
+          const a = ba + off;
+          projectiles.push({ fromPlayer:true, x:player.x+Math.cos(a)*0.5, y:player.y+0.72, z:player.z+Math.sin(a)*0.5, vx:Math.cos(a)*12, vz:Math.sin(a)*12, scale:0.72, col: core?vfxCol:[0.85,0.42,1.0], homing:true, life:1.4, size:0.4 });
+        }
+      }
+    }
+
+    function triggerWeaponSkill() {
+      if (player.skillCd > 0) return;
+      const w = activeWeaponItem();
+      const kind = w ? w.weaponKind : 'katana';
+      const cdrMult = 1 - (heroStats.cdr / 100);
+      const { dx, dz } = getAimDir();
+
+      // Prism Arcanist 3-piece Set Bonus: fires 2 extra homing prism bolts on every skill!
+      if (heroStats.sets.arcanist >= 3) {
+        const ba = Math.atan2(dz, dx);
+        for (const off of [-0.4, 0.4]) {
+          const a = ba + off;
+          projectiles.push({ fromPlayer:true, x:player.x, y:player.y+0.9, z:player.z, vx:Math.cos(a)*13, vz:Math.sin(a)*13, scale:0.8, col:[0.8,0.4,1], homing:true, life:1.5, size:0.38 });
+        }
+      }
+
+      if (kind === 'katana') {
+        player.skillCd = 1.6 * cdrMult; player.iFrames = 0.24; SFX.slash(true);
+        const sx = player.x, sz = player.z;
+        for (let s=0;s<6;s++) {
+          const nx = player.x+dx*0.72, nz = player.z+dz*0.72;
+          if (!isBlockedHoriz(nx, player.y, nz)) {
+            afterimages.push({ x:player.x, y:player.y, z:player.z, life:0.32, col:[0.4,0.9,1], facingRight:player.facingRight, explode: heroStats.effects.has('dash_nova') });
+            player.x = nx; player.z = nz;
+          }
+        }
+        slashes.push({ x:(sx+player.x)/2, y:player.y+0.6, z:(sz+player.z)/2, angle:Math.atan2(dz,dx), size:3.6, col:[1,0.88,0.32], life:0.22, maxLife:0.22 });
+        spawnCallout('⚡ 居合瞬斩!', '#fde047');
+        enemies.forEach(en => { if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<2.8) damageEnemy(en, 2.0, dx*6, dz*6, true); });
+      } else if (kind === 'greatsword') {
+        player.skillCd = 2.0 * cdrMult; cam.shake = 0.35; SFX.boss();
+        spawnParticles(player.x+dx*1.4, player.y+0.4, player.z+dz*1.4, [1.0,0.65,0.2], 28, 7.2);
+        slashes.push({ x:player.x+dx*1.4, y:player.y+0.3, z:player.z+dz*1.4, angle:0, size:4.6, col:[1.0,0.65,0.2], life:0.24, maxLife:0.24 });
+        spawnCallout('💥 裂地破甲震!', '#fb923c');
+        enemies.forEach(en => { if (en.hp>0 && Math.hypot(en.x-(player.x+dx*1.4),en.z-(player.z+dz*1.4))<3.6) damageEnemy(en, 2.35, dx*9, dz*9, true); });
+      } else if (kind === 'gun') {
+        player.skillCd = 1.5 * cdrMult; player.vx = -dx*11; player.vz = -dz*11; player.vy = 3.2; SFX.gun();
+        const ba = Math.atan2(dz, dx);
+        for (let i=-2;i<=2;i++) { const a=ba+i*0.14; projectiles.push({ fromPlayer:true, x:player.x, y:player.y+0.65, z:player.z, vx:Math.cos(a)*18, vz:Math.sin(a)*18, scale:0.85, col:[0.35,0.92,1], homing:false, life:0.85, size:0.36 }); }
+        spawnCallout('✦ 滑步扇形齐射!', '#38bdf8');
+      } else {
+        player.skillCd = 2.0 * cdrMult; SFX.magic();
+        runeZones.push({ x:aimWorld.x, y:getSupportHeight(aimWorld.x,aimWorld.z,player.y+4,true)+0.06, z:aimWorld.z, radius:2.7, timer:0.35, maxTimer:0.35, col:[0.85,0.42,1] });
+        spawnCallout('✦ 星陨法阵!', '#e879f9');
+      }
+    }
+
+    function triggerDash(mx, mz) {
+      const cost = heroStats.sets.gale >= 2 ? 18 : 24;
+      if (player.stamina < cost || player.dashTimer > 0) return;
+      player.stamina -= cost;
+      const len = Math.hypot(mx, mz);
+      if (len > 0.1) { player.dashDirX = mx/len; player.dashDirZ = mz/len; }
+      else { const a = getAimDir(); player.dashDirX = a.dx; player.dashDirZ = a.dz; }
+      player.dashTimer = 0.16; player.iFrames = 0.23; player.attackCd = Math.min(player.attackCd, 0.04);
+      SFX.jump(true);
+
+      let perf = false;
+      for (const en of enemies) if (en.hp>0 && en.telegraph>0 && en.telegraph<0.32 && Math.hypot(en.x-player.x,en.z-player.z)<4.2) { perf=true; break; }
+      for (const pr of projectiles) if (!pr.fromPlayer && Math.hypot(pr.x-player.x,pr.z-player.z)<2.3) { perf=true; break; }
+      if (perf) {
+        slowMo = 0.25; player.stamina = player.maxStamina; player.skillCd = 0;
+        if (heroStats.sets.gale >= 3) player.perfectCritTimer = 4.0;
+        SFX.dodge();
+        spawnParticles(player.x, player.y+0.7, player.z, [1,0.9,0.3], 22, 6.0);
+        spawnCallout('✦ 极限闪避 PERFECT DODGE!', '#fde047');
+      }
+    }
+
+    // =========================================================================
+    // 10. MAIN UPDATE LOOP
+    // =========================================================================
+    function isModalOpen() {
+      return !document.getElementById('equipModal').classList.contains('hidden') ||
+             !document.getElementById('forgeModal').classList.contains('hidden') ||
+             !document.getElementById('startOverlay').classList.contains('hidden');
+    }
+
+    function update(rawDt) {
+      if (isModalOpen()) return;
+      if (hitstop > 0) { hitstop -= rawDt; cam.shake = Math.max(0, cam.shake - rawDt*1.4); return; }
+      const dt = Math.min(0.05, rawDt * (slowMo > 0 ? 0.35 : 1.0));
+      if (slowMo > 0) slowMo -= rawDt;
+
+      if (!camLocked && !isOrtho) {
+        if (keys['KeyQ']) cam.targetYaw -= 1.85 * rawDt;
+        if (keys['KeyE']) cam.targetYaw += 1.85 * rawDt;
+      }
+      cam.yaw += (cam.targetYaw - cam.yaw) * Math.min(1, rawDt * 12);
+
+      if (isOrtho) {
+        const pan = 11.5 * rawDt;
+        if (keys['KeyW']||keys['ArrowUp']) cam.z -= pan;
+        if (keys['KeyS']||keys['ArrowDown']) cam.z += pan;
+        if (keys['KeyA']||keys['ArrowLeft']) cam.x -= pan;
+        if (keys['KeyD']||keys['ArrowRight']) cam.x += pan;
+        cam.x = Math.max(-10, Math.min(10, cam.x)); cam.z = Math.max(-10, Math.min(10, cam.z));
+      } else {
+        const fwdX=-Math.sin(cam.yaw), fwdZ=-Math.cos(cam.yaw), rightX=Math.cos(cam.yaw), rightZ=-Math.sin(cam.yaw);
+        let inF=0, inR=0;
+        if (keys['KeyW']||keys['ArrowUp']) inF+=1; if (keys['KeyS']||keys['ArrowDown']) inF-=1;
+        if (keys['KeyD']||keys['ArrowRight']) inR+=1; if (keys['KeyA']||keys['ArrowLeft']) inR-=1;
+        let mx=fwdX*inF+rightX*inR, mz=fwdZ*inF+rightZ*inR;
+        const ml = Math.hypot(mx, mz);
+        if (ml>0.01) { mx/=ml; mz/=ml; if (player.attackAnim<=0 && Math.abs(mx*rightX+mz*rightZ)>0.15) player.facingRight=(mx*rightX+mz*rightZ)>0; }
+
+        player.attackCd = Math.max(0, player.attackCd-dt); player.attackAnim = Math.max(0, player.attackAnim-dt);
+        player.skillCd = Math.max(0, player.skillCd-dt); player.iFrames = Math.max(0, player.iFrames-dt);
+        player.hitFlash = Math.max(0, player.hitFlash-dt); player.buffTimer = Math.max(0, player.buffTimer-dt);
+        player.perfectCritTimer = Math.max(0, player.perfectCritTimer-dt); player.swapHasteTimer = Math.max(0, player.swapHasteTimer-dt);
+        player.dropThrough = Math.max(0, player.dropThrough-dt);
+        player.comboReset = Math.max(0, player.comboReset-dt); if (player.comboReset<=0) player.comboStep=0;
+        player.bufAtk = Math.max(0, player.bufAtk-dt); player.bufDash = Math.max(0, player.bufDash-dt);
+        if (player.dashTimer<=0) player.stamina = Math.min(player.maxStamina, player.stamina + 36*dt);
+
+        if (player.bufDash>0 && player.dashTimer<=0) { player.bufDash=0; triggerDash(mx, mz); }
+        if (!isBuildMode && !isBlueprintMode && mouseDownLeft && player.attackCd<=0) player.bufAtk = 0.12;
+        if (!isBuildMode && !isBlueprintMode && player.bufAtk>0 && player.attackCd<=0 && player.dashTimer<=0) { player.bufAtk=0; triggerPrimaryAttack(); }
+
+        const spd = 6.2 * (heroStats.moveSpd / 100) * (player.buffTimer>0?1.15:1) * (player.swapHasteTimer>0?1.15:1);
+        if (player.dashTimer > 0) {
+          player.dashTimer -= dt; player.vx = player.dashDirX*16.0; player.vz = player.dashDirZ*16.0;
+          if (Math.random()<0.65) afterimages.push({ x:player.x, y:player.y, z:player.z, life:0.26, col: player.buffTimer>0?maskToRgb(player.buffColor):[0.35,0.88,1], facingRight:player.facingRight, explode: heroStats.effects.has('dash_nova') });
+        } else {
+          player.vx += (mx*spd - player.vx)*Math.min(1, 25*dt);
+          player.vz += (mz*spd - player.vz)*Math.min(1, 25*dt);
+        }
+
+        const nx = player.x + player.vx*dt, nz = player.z + player.vz*dt;
+        if (!isBlockedHoriz(nx, player.y, player.z)) player.x = nx; else player.vx = 0;
+        if (!isBlockedHoriz(player.x, player.y, nz)) player.z = nz; else player.vz = 0;
+
+        const prevY = player.y;
+        player.vy -= 26.5*dt; player.y += player.vy*dt;
+        const supY = getSupportHeight(player.x, player.z, prevY, player.dropThrough<=0 && player.vy<=0);
+        if (player.y <= supY) {
+          if (player.plunge) {
+            player.plunge = false; cam.shake = 0.34; SFX.boss();
+            spawnParticles(player.x, supY+0.2, player.z, [0.45,0.9,1], 24, 6.8);
+            slashes.push({ x:player.x, y:supY+0.25, z:player.z, angle:0, size:4.4, col:[0.45,0.9,1], life:0.22, maxLife:0.22 });
+            spawnCallout('💥 高台跳劈!', '#38bdf8');
+            enemies.forEach(en => { if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<3.4) damageEnemy(en, 1.9, 0, 0, true); });
+          }
+          player.y = supY; player.vy = 0; player.grounded = true; player.coyote = 0.11;
+          player.airJumpsLeft = heroStats.effects.has('double_jump') ? 1 : 0;
+        } else {
+          player.grounded = false; player.coyote = Math.max(0, player.coyote-dt);
+        }
+
+        // Roof cutaway detection
+        const gx=Math.floor(player.x+HALF_X), gy=Math.floor(player.y), gz=Math.floor(player.z+HALF_Z);
+        let roofed = false;
+        for (let ry=gy+2; ry<VH; ry++) {
+          const rt = getV(gx,ry,gz);
+          if (rt!==BLK.AIR && rt!==BLK.TORCH && rt!==BLK.PLATFORM && rt!==BLK.GLASS) { roofed=true; break; }
+        }
+        player.inRoofedSpace = roofed;
+
+        // Zone indicator & Forge proximity prompt
+        const zName = player.z < -3.8 ? '👑 北侧星棱圣殿 (Boss)' : (player.x > 4.2 ? '🌿 翡翠晶林高地' : (player.x < -3.5 ? '🏠 庇护所魔导营地' : '◈ 棱镜光路广场'));
+        document.getElementById('zoneName').textContent = zName;
+        const fx = forgePos.x - HALF_X + 0.5, fz = forgePos.z - HALF_Z + 0.5;
+        const nearForge = Math.hypot(player.x - fx, player.z - fz) < 2.2;
+        const ih = document.getElementById('interactHint');
+        if (nearForge) { ih.classList.remove('hidden'); ih.textContent = '🔨 靠近光铸锻造台：按 [G] 打开超频锻造！'; }
+        else ih.classList.add('hidden');
+
+        // Color Beacon Synergy Buff
+        for (const ev of beaconEval.values()) {
+          if (ev.status === 0) continue;
+          const bx = ev.x-HALF_X+0.5, bz = ev.z-HALF_Z+0.5;
+          if (Math.hypot(player.x-bx, player.z-bz)<1.35 && Math.abs(player.y-ev.y)<2.0) {
+            const dur = heroStats.effects.has('beacon_amp') ? 16.0 : 8.0;
+            const lbl = `${COLOR_META[ev.filter].name}${ev.status===2?'·⚡超频':''}`;
+            if (player.buffTimer < dur - 1.0) {
+              if (player.buffTimer <= 0) { SFX.loot(); spawnCallout(`✦ 穿幕超载：${lbl}附魔!`, '#fde047'); }
+              player.buffTimer = dur; player.buffColor = ev.filter || 7; player.buffName = lbl;
+            }
+          }
+        }
+
+        // Collect World Loot Orbs
+        for (let i=lootOrbs.length-1;i>=0;i--) {
+          const lo = lootOrbs[i];
+          lo.vy -= 18*dt; lo.y += lo.vy*dt;
+          const ly = getSupportHeight(lo.x, lo.z, lo.y + 0.2, false) + 0.35;
+          if (lo.y < ly) { lo.y = ly; lo.vy = 0; }
+          if (Math.hypot(player.x-lo.x, player.z-lo.z) < 1.35) {
+            SFX.loot();
+            if (lo.kind === 'shards') {
+              manaShards += lo.amount;
+              spawnDmgNum(player.x, player.y+1.5, player.z, `+${lo.amount} 魔晶`, '#38bdf8', false);
+            } else {
+              inventory.unshift(lo.item);
+              spawnCallout(`✨ 拾取 [${RARITIES[lo.item.rarity].name}] ${lo.item.name}!`, RARITIES[lo.item.rarity].color);
+            }
+            lootOrbs.splice(i, 1);
+          }
+        }
+
+        // Enemies & BOSS AI (Active in Adventure Mode!)
+        if (!isBuildMode && !isBlueprintMode) {
+          let bossRef = null;
+          enemies.forEach(en => {
+            if (en.hp <= 0) return;
+            if (en.kind === 'boss') bossRef = en;
+            en.hitFlash = Math.max(0, en.hitFlash-dt);
+            en.slow = Math.max(0, en.slow-dt);
+            en.vx *= Math.pow(0.06, dt); en.vz *= Math.pow(0.06, dt);
+            const ex = en.x + en.vx*dt, ez = en.z + en.vz*dt;
+            if (en.kind !== 'boss') {
+              if (!isBlockedHoriz(ex, en.y, en.z)) en.x = ex;
+              if (!isBlockedHoriz(en.x, en.y, ez)) en.z = ez;
+              en.y = getSupportHeight(en.x, en.z, en.y+0.5, false);
+            }
+
+            const dx = player.x - en.x, dz = player.z - en.z, dist = Math.hypot(dx, dz) || 1;
+            en.facingRight = (dx*rightX + dz*rightZ) >= 0;
+
+            if (en.kind === 'boss') {
+              if (dist < 7.8) en.aggro = true;
+              if (!en.aggro) return;
+              if (!en.phase2 && en.hp < en.maxHp * 0.5) {
+                en.phase2 = true; SFX.boss(); cam.shake = 0.4;
+                spawnCallout('👑 星棱巨像进入二阶段：全谱超载！', '#f43f5e');
+              }
+              if (en.telegraph > 0) {
+                en.telegraph -= dt;
+                if (en.telegraph <= 0) {
+                  if (en.atkType === 0) {
+                    // Massive Prismatic Shockwave Slam!
+                    cam.shake = 0.36; SFX.boss();
+                    spawnParticles(en.x, en.y+0.4, en.z, [1,0.55,0.2], 32, 7.5);
+                    if (dist < 4.0 && Math.abs(player.y-en.y)<1.8) hurtPlayer(28, en);
+                  } else {
+                    // Prismatic Fan / Starburst Barrage!
+                    SFX.magic();
+                    const ba = Math.atan2(dz, dx);
+                    const bolts = en.phase2 ? 8 : 5;
+                    for (let k=0;k<bolts;k++) {
+                      const a = en.phase2 ? (ba + k*(Math.PI*2/bolts)) : (ba + (k-2)*0.22);
+                      const col = [[1,0.3,0.3],[0.3,0.95,0.45],[0.3,0.75,1]][k%3];
+                      projectiles.push({ fromPlayer:false, x:en.x, y:en.y+1.1, z:en.z, vx:Math.cos(a)*8.8, vz:Math.sin(a)*8.8, dmg:16, col, life:2.2, size:0.46 });
+                    }
+                  }
+                  en.timer = en.phase2 ? 1.45 : 2.0;
+                }
+                return;
+              }
+              en.timer -= dt;
+              if (dist > 3.2 && dist < 10) {
+                const ms = (en.phase2 ? 2.4 : 1.7) * (en.slow>0?0.6:1);
+                en.x = Math.max(-5.2, Math.min(4.8, en.x + (dx/dist)*ms*dt));
+                en.z = Math.max(-9.4, Math.min(-4.8, en.z + (dz/dist)*ms*dt));
+              }
+              if (en.timer <= 0) {
+                en.atkType = dist < 3.6 ? 0 : 1;
+                en.telegraph = en.atkType === 0 ? 0.72 : 0.45;
+              }
+              return;
+            }
+
+            // Regular enemies
+            if (en.telegraph > 0) {
+              en.telegraph -= dt;
+              if (en.telegraph <= 0) {
+                if (en.kind === 'golem' || en.kind === 'slime') {
+                  spawnParticles(en.x, en.y+0.3, en.z, [1,0.4,0.2], 14, 4.8);
+                  if (dist < (en.kind==='golem'?2.9:2.0) && Math.abs(player.y-en.y)<1.4) hurtPlayer(en.kind==='golem'?20:12, en);
+                  en.timer = 1.9;
+                } else {
+                  projectiles.push({ fromPlayer:false, x:en.x, y:en.y+0.7, z:en.z, vx:(dx/dist)*8.6, vz:(dz/dist)*8.6, dmg:13, col:[0.9,0.3,0.95], life:1.6, size:0.4 });
+                  en.timer = 1.8;
+                }
+              }
+              return;
+            }
+            en.timer -= dt;
+            if (dist > (en.kind==='stalker'?4.5:1.8) && dist < 8.5) {
+              const ms = (en.kind==='golem'?1.4:2.3) * (en.slow>0?0.6:1);
+              const nx2=en.x+(dx/dist)*ms*dt, nz2=en.z+(dz/dist)*ms*dt;
+              if (!isBlockedHoriz(nx2, en.y, nz2)) { en.x=nx2; en.z=nz2; }
+            }
+            if (en.timer<=0 && dist < (en.kind==='stalker'?8.0:2.8)) en.telegraph = en.kind==='golem'?0.65:0.45;
+          });
+
+          const bw = document.getElementById('bossBarWrap');
+          if (bossRef && bossRef.aggro && bossRef.hp > 0) {
+            bw.classList.remove('hidden');
+            document.getElementById('bossHpText').textContent = `${bossRef.hp} / ${bossRef.maxHp}`;
+            document.getElementById('bossHpFill').style.width = `${(bossRef.hp/bossRef.maxHp)*100}%`;
+            document.getElementById('bossPhaseTag').textContent = bossRef.phase2 ? '· 二阶段超载!' : '';
+          } else bw.classList.add('hidden');
+        }
+
+        cam.x += (player.x - cam.x) * Math.min(1, rawDt * 7.5);
+        cam.y += (player.y - cam.y) * Math.min(1, rawDt * 6.5);
+        cam.z += (player.z - cam.z) * Math.min(1, rawDt * 7.5);
+      }
+
+      cam.shake = Math.max(0, cam.shake - rawDt * 1.6);
+      for (let i=projectiles.length-1;i>=0;i--) {
+        const p=projectiles[i]; p.life-=dt;
+        if (p.fromPlayer && p.homing) {
+          const tg = enemies.find(e=>e.hp>0 && Math.hypot(e.x-p.x,e.z-p.z)<10);
+          if (tg) { const dx=tg.x-p.x, dz=tg.z-p.z, d=Math.hypot(dx,dz)||1; p.vx+=(dx/d)*28*dt; p.vz+=(dz/d)*28*dt; }
+        }
+        p.x+=p.vx*dt; p.z+=p.vz*dt;
+        let hit = false;
+        if (p.fromPlayer) {
+          for (const en of enemies) if (en.hp>0 && Math.hypot(en.x-p.x,en.z-p.z)<en.r+0.5) { damageEnemy(en, p.scale, 0, 0, false); hit=true; break; }
+        } else if (Math.hypot(player.x-p.x,player.z-p.z)<0.65 && Math.abs(player.y-p.y+0.5)<1.3) { hurtPlayer(p.dmg, null); hit=true; }
+        if (hit || p.life<=0) projectiles.splice(i, 1);
+      }
+      for (let i=runeZones.length-1;i>=0;i--) {
+        const rz=runeZones[i]; rz.timer-=dt;
+        if (rz.timer<=0) {
+          cam.shake=0.3; SFX.boss(); spawnParticles(rz.x,rz.y+0.5,rz.z,rz.col,26,6.8);
+          enemies.forEach(en=>{ if(en.hp>0&&Math.hypot(en.x-rz.x,en.z-rz.z)<rz.radius+en.r) damageEnemy(en, 2.2, 0, 0, true); });
+          runeZones.splice(i,1);
+        }
+      }
+      for (let i=afterimages.length-1;i>=0;i--) {
+        const af = afterimages[i]; af.life-=dt;
+        if (af.life<=0) {
+          if (af.explode) {
+            spawnParticles(af.x, af.y+0.6, af.z, [0.85,0.4,1], 10, 4.5);
+            enemies.forEach(en=>{ if(en.hp>0&&Math.hypot(en.x-af.x,en.z-af.z)<2.2) damageEnemy(en, 0.75, 0, 0, false); });
+          }
+          afterimages.splice(i,1);
+        }
+      }
+      for (let i=particles.length-1;i>=0;i--) { const pt=particles[i]; pt.life-=dt; pt.vy-=12*dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.z+=pt.vz*dt; if (pt.life<=0) particles.splice(i,1); }
+      for (let i=slashes.length-1;i>=0;i--) { slashes[i].life-=dt; if (slashes[i].life<=0) slashes.splice(i,1); }
+      for (let i=flashLights.length-1;i>=0;i--) { flashLights[i].life-=dt; if (flashLights[i].life<=0) flashLights.splice(i,1); }
+    }
+
+    // =========================================================================
+    // 11. WEBGL2 HD-2D COMPOUND 3D MODEL RENDERER
+    // =========================================================================
+    const uMesh = {
+      vp:gl.getUniformLocation(meshProg,'uViewProj'), model:gl.getUniformLocation(meshProg,'uModel'),
+      uvScale:gl.getUniformLocation(meshProg,'uUvScale'), tex:gl.getUniformLocation(meshProg,'uTex'),
+      tint:gl.getUniformLocation(meshProg,'uTint'), emissive:gl.getUniformLocation(meshProg,'uEmissive'),
+      blueprint:gl.getUniformLocation(meshProg,'uBlueprint'), camPos:gl.getUniformLocation(meshProg,'uCamPos'),
+      fog:gl.getUniformLocation(meshProg,'uFogColor'), lPos:gl.getUniformLocation(meshProg,'uLightPos'),
+      lCol:gl.getUniformLocation(meshProg,'uLightCol'), lRad:gl.getUniformLocation(meshProg,'uLightRad'),
+      lCnt:gl.getUniformLocation(meshProg,'uLightCount'),
+    };
+    const uSpr = {
+      vp:gl.getUniformLocation(spriteProg,'uViewProj'), pos:gl.getUniformLocation(spriteProg,'uPos'),
+      size:gl.getUniformLocation(spriteProg,'uSize'), right:gl.getUniformLocation(spriteProg,'uRight'),
+      up:gl.getUniformLocation(spriteProg,'uUp'), flipX:gl.getUniformLocation(spriteProg,'uFlipX'),
+      tex:gl.getUniformLocation(spriteProg,'uTex'), tint:gl.getUniformLocation(spriteProg,'uTint'),
+      flash:gl.getUniformLocation(spriteProg,'uFlash'), lit:gl.getUniformLocation(spriteProg,'uLit'),
+      lPos:gl.getUniformLocation(spriteProg,'uLightPos'), lCol:gl.getUniformLocation(spriteProg,'uLightCol'),
+      lRad:gl.getUniformLocation(spriteProg,'uLightRad'), lCnt:gl.getUniformLocation(spriteProg,'uLightCount'),
+    };
+
+    function blockTex(t) {
+      if (t===BLK.GRASS) return TEX.grass; if (t===BLK.DIRT) return TEX.dirt; if (t===BLK.STONE) return TEX.stone;
+      if (t===BLK.WOOD) return TEX.wood; if (t===BLK.PLATFORM) return TEX.platform; if (t===BLK.GLASS) return TEX.glass;
+      if (t===BLK.OBSIDIAN) return TEX.obsidian; return TEX.stone;
+    }
+
+    function render(timeSec) {
+      const w = canvas.width, h = canvas.height, aspect = w / h;
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(isBlueprintMode?0.032:0.055, isBlueprintMode?0.068:0.072, isBlueprintMode?0.145:0.138, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      let proj, view, eye;
+      if (isOrtho) {
+        const hh = cam.orthoHalf, hw = hh * aspect;
+        proj = mat4Ortho(-hw, hw, -hh, hh, -40, 80);
+        eye = [cam.x, 26.0, cam.z + 0.001];
+        view = mat4LookAt(eye, [cam.x, isBlueprintMode ? bpSliceY : 2.0, cam.z], [0, 0, -1]);
+        cam.right = [1, 0, 0]; cam.up = [0, 0, -1];
+      } else {
+        const shX = (Math.random()-0.5)*cam.shake, shY = (Math.random()-0.5)*cam.shake;
+        const tgt = [cam.x+shX, (isBlueprintMode?bpSliceY:cam.y)+0.7+shY, cam.z];
+        const pPitch = isBlueprintMode ? 0.88 : cam.pitch;
+        eye = [tgt[0]+Math.sin(cam.yaw)*Math.cos(pPitch)*cam.dist, tgt[1]+Math.sin(pPitch)*cam.dist, tgt[2]+Math.cos(cam.yaw)*Math.cos(pPitch)*cam.dist];
+        proj = mat4Perspective(38*Math.PI/180, aspect, 0.5, 90.0);
+        view = mat4LookAt(eye, tgt, [0, 1, 0]);
+        cam.right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)]; cam.up = [0, 1, 0];
+      }
+      cam.eye = eye; cam.viewProj = mat4Mul(proj, view); cam.invViewProj = mat4Invert(cam.viewProj);
+      updateRayPick();
+
+      // Up to 12 Dynamic Point Lights
+      const lPos = new Float32Array(36), lCol = new Float32Array(36), lRad = new Float32Array(12);
+      let lc = 0;
+      function pushL(x,y,z,col,rad) { if (lc>=12) return; lPos[lc*3]=x; lPos[lc*3+1]=y; lPos[lc*3+2]=z; lCol[lc*3]=col[0]; lCol[lc*3+1]=col[1]; lCol[lc*3+2]=col[2]; lRad[lc]=rad; lc++; }
+      for (const {x,y,z,i} of exposedList) {
+        const t = vType[i];
+        if (t===BLK.TORCH) { const f=0.9+Math.sin(timeSec*11+x+z)*0.1; pushL(x-HALF_X+0.5,y+0.9,z-HALF_Z+0.5,[1*f,0.58*f,0.18*f],7.2); }
+        else if (t===BLK.CRYSTAL) pushL(x-HALF_X+0.5,y+0.7,z-HALF_Z+0.5,maskToRgb(vMeta[i]>>2),6.4);
+        else if (t===BLK.BEACON) { const ev=beaconEval.get(i); if (ev&&ev.status>0) pushL(x-HALF_X+0.5,y+1.2,z-HALF_Z+0.5,maskToRgb(ev.filter||7),ev.status===2?7.8:5.2); }
+        else if (t===BLK.FORGE) pushL(x-HALF_X+0.5,y+1.0,z-HALF_Z+0.5,[1.0,0.52,0.16], forgeLightState.status===2?8.0:5.5);
+      }
+      for (const fl of flashLights) { const k=fl.life/fl.maxLife; pushL(fl.x,fl.y,fl.z,[fl.col[0]*k,fl.col[1]*k,fl.col[2]*k],fl.rad); }
+
+      // === PASS 1: COMPOUND 3D VOXEL MODELS ===
+      gl.useProgram(meshProg); gl.bindVertexArray(cubeGeo.vao);
+      gl.uniformMatrix4fv(uMesh.vp, false, cam.viewProj);
+      gl.uniform3fv(uMesh.camPos, eye); gl.uniform3f(uMesh.fog, 0.055, 0.072, 0.138);
+      gl.uniform3fv(uMesh.lPos, lPos); gl.uniform3fv(uMesh.lCol, lCol); gl.uniform1fv(uMesh.lRad, lRad); gl.uniform1i(uMesh.lCnt, lc);
+      gl.uniform1i(uMesh.tex, 0);
+
+      function drawBox(x, y, z, sx, sy, sz, tex, tint, emissive = 0, bpFlag = 0, rotY = 0) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniformMatrix4fv(uMesh.model, false, mat4TRSY(x, y, z, sx, sy, sz, rotY));
+        gl.uniform4fv(uMesh.tint, tint); gl.uniform1f(uMesh.emissive, emissive);
+        gl.uniform1f(uMesh.blueprint, bpFlag); gl.uniform2f(uMesh.uvScale, 1, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, cubeGeo.count);
+      }
+
+      const glassQ = [], torchPts = [];
+      for (const {x,y,z,i} of exposedList) {
+        if (isBlockCutaway(x,y,z)) continue;
+        const t = vType[i], m = vMeta[i];
+        const wx = x - HALF_X + 0.5, wz = z - HALF_Z + 0.5;
+        let al = 1.0, bpF = 0.0;
+        if (isBlueprintMode) {
+          if (y < bpSliceY) { al = 0.24; bpF = 1.0; }
+          else if (bpTab === 1 && t !== BLK.CRYSTAL && t !== BLK.BEACON && t !== BLK.FORGE) { al = 0.34; bpF = 1.0; }
+        }
+
+        if (t === BLK.GLASS) { glassQ.push([wx, y+0.5, wz, al]); continue; }
+        if (t === BLK.PLATFORM) { drawBox(wx, y+0.125, wz, 1.0, 0.25, 1.0, TEX.platform, [1,1,1,al], 0, bpF); continue; }
+        if (t === BLK.TORCH) {
+          // Sculpted Torch Post + Iron Brazier + Glowing Flame!
+          drawBox(wx, y+0.36, wz, 0.16, 0.72, 0.16, TEX.wood, [1,0.9,0.8,al], 0, bpF);
+          drawBox(wx, y+0.74, wz, 0.32, 0.14, 0.32, TEX.iron, [0.85,0.88,0.95,al], 0, bpF, 0.78);
+          drawBox(wx, y+0.88, wz, 0.18, 0.22, 0.18, TEX.crystal, [1.0,0.72,0.22,al], 1.1, 0, timeSec*2);
+          torchPts.push([wx, y+0.92, wz]); continue;
+        }
+        if (t === BLK.CRYSTAL) {
+          // Multi-Shard Arcane Crystal Cluster on Stepped Pedestal!
+          const rgb = maskToRgb(m>>2), d = DIR_LIST[m&3];
+          const bob = Math.sin(timeSec*3 + x)*0.04;
+          drawBox(wx, y+0.12, wz, 0.86, 0.24, 0.86, TEX.stone, [0.85,0.88,0.95,1], 0, 0);
+          drawBox(wx, y+0.26, wz, 0.62, 0.12, 0.62, TEX.iron, [0.9,0.92,1,1], 0, 0, 0.78);
+          // 3 angled crystal spires!
+          drawBox(wx, y+0.64+bob, wz, 0.32, 0.74, 0.32, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.9, 0, timeSec*0.8);
+          drawBox(wx-0.18, y+0.48, wz+0.14, 0.20, 0.44, 0.20, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.75, 0, 0.5);
+          drawBox(wx+0.17, y+0.46, wz-0.12, 0.18, 0.40, 0.18, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.75, 0, -0.4);
+          // Directional Emitter Lens Nozzle!
+          drawBox(wx+d.dx*0.38, y+0.55, wz+d.dz*0.38, 0.20, 0.20, 0.20, TEX.crystal, [1,1,1,1], 1.15, 0);
+          continue;
+        }
+        if (t === BLK.MIRROR) {
+          // True 45° Rotated Mirror Frame + Reflective Silver Blade!
+          const ang = (m === 0) ? Math.PI/4 : -Math.PI/4;
+          drawBox(wx, y+0.10, wz, 0.82, 0.20, 0.82, TEX.stone, [0.85,0.88,0.94,al], 0, bpF);
+          drawBox(wx, y+0.52, wz, 0.86, 0.68, 0.14, TEX.iron, [0.75,0.8,0.9,1], 0, 0, ang);
+          drawBox(wx, y+0.52, wz, 0.74, 0.56, 0.18, TEX.mirror, [0.9,0.98,1,1], 0.55, 0, ang);
+          continue;
+        }
+        if (t === BLK.PRISM) {
+          // Stepped Pedestal + Spinning 45° Rainbow Prism Crystal!
+          drawBox(wx, y+0.12, wz, 0.84, 0.24, 0.84, TEX.obsidian, [0.9,0.9,1,1], 0, 0);
+          drawBox(wx, y+0.62+Math.sin(timeSec*3.5)*0.05, wz, 0.46, 0.64, 0.46, TEX.prism, [1,1,1,1], 0.75, 0, timeSec*1.1);
+          continue;
+        }
+        if (t === BLK.BEACON) {
+          // 4-Pillar Obelisk Cage + Floating Color-Tuned Core!
+          const ev = beaconEval.get(i), rgb = maskToRgb(m||7), st = ev?ev.status:0;
+          const dim = st===0?0.35:(st===1?0.85:1.15);
+          drawBox(wx, y+0.12, wz, 0.9, 0.24, 0.9, TEX.obsidian, [0.95,0.95,1,1], 0, 0);
+          for (const [cx,cz] of [[-0.34,-0.34],[0.34,-0.34],[-0.34,0.34],[0.34,0.34]]) {
+            drawBox(wx+cx, y+0.54, wz+cz, 0.12, 0.72, 0.12, TEX.iron, [0.85,0.88,0.95,1], 0, 0);
+          }
+          drawBox(wx, y+0.62+Math.sin(timeSec*(st===2?7:3))*0.05, wz, 0.36, 0.44, 0.36, TEX.crystal, [rgb[0]*dim,rgb[1]*dim,rgb[2]*dim,1], st===2?1.2:(st===1?0.65:0.05), 0, timeSec*(st===2?3.2:0.9));
+          continue;
+        }
+        if (t === BLK.FORGE) {
+          // Sculpted Arcane Light Forge (Stone Hearth + Heavy Iron Anvil + Floating Overclock Core!)
+          const over = forgeLightState.status === 2;
+          drawBox(wx, y+0.20, wz, 0.94, 0.40, 0.94, TEX.stone, [0.9,0.9,0.95,1], 0, 0);
+          drawBox(wx, y+0.52, wz, 0.72, 0.26, 0.48, TEX.iron, [0.85,0.9,1,1], 0, 0);
+          drawBox(wx, y+0.72, wz, 0.88, 0.16, 0.56, TEX.iron, [0.95,0.98,1,1], 0, 0);
+          drawBox(wx, y+1.14+Math.sin(timeSec*4)*0.06, wz, 0.30, 0.30, 0.30, TEX.crystal, over?[1.0,0.72,0.2,1]:[0.45,0.85,1,1], over?1.2:0.65, 0, timeSec*2.2);
+          continue;
+        }
+        const sy = m===1?0.5:1.0, sxz = m===2?0.42:1.0;
+        drawBox(wx, y+sy*0.5, wz, sxz, sy, sxz, blockTex(t), [1,1,1,al], 0, bpF);
+      }
+
+      // Layered 3D HD-2D Trees (Outside Blueprint Mode)
+      if (!isBlueprintMode) {
+        for (const [tx, ty, tz] of decorTrees) {
+          const wx = tx-HALF_X+0.5, wz = tz-HALF_Z+0.5;
+          drawBox(wx, ty+0.65, wz, 0.44, 1.3, 0.44, TEX.wood, [0.9,0.85,0.8,1], 0, 0);
+          drawBox(wx, ty+1.65, wz, 1.9, 0.85, 1.9, TEX.leaves, [0.95,1.0,0.92,1], 0, 0, 0.2);
+          drawBox(wx, ty+2.35, wz, 1.35, 0.75, 1.35, TEX.leaves, [1.05,1.08,0.98,1], 0, 0, 0.75);
+          drawBox(wx, ty+2.9, wz, 0.75, 0.55, 0.75, TEX.leaves, [1.1,1.15,1.0,1], 0, 0, 0.35);
+        }
+      }
+
+      // Translucent Glass Pass
+      gl.depthMask(false);
+      for (const [gx,gy,gz,al] of glassQ) drawBox(gx, gy, gz, 0.98, 0.98, 0.98, TEX.glass, [0.75,0.95,1.0,al*0.64], 0.22, 0);
+      gl.depthMask(true);
+
+      // Blueprint Tab ② Conduits & Tab ③ Ghost Preview
+      if (isBlueprintMode && bpTab === 1) {
+        for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+          const i = vIdx(x, bpSliceY, z); if (!vFiber[i]) continue;
+          const pwr = (fiberR[i]+fiberG[i]+fiberB[i])>0;
+          const cm = (fiberR[i]?1:0)|(fiberG[i]?2:0)|(fiberB[i]?4:0);
+          const rgb = pwr ? maskToRgb(cm) : [0.5,0.62,0.85];
+          const wx=x-HALF_X+0.5, wy=bpSliceY+0.52, wz=z-HALF_Z+0.5;
+          drawBox(wx, wy, wz, 0.30, 0.30, 0.30, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], pwr?1.2:0.45);
+          for (const [dx,dz,ox,oz,sx,sz] of [[1,0,0.5,0,0.72,0.14],[0,1,0,0.5,0.14,0.72]]) {
+            const nx=x+dx, nz=z+dz;
+            if (inBounds(nx,bpSliceY,nz) && (vFiber[vIdx(nx,bpSliceY,nz)]||vType[vIdx(nx,bpSliceY,nz)]===BLK.CRYSTAL||vType[vIdx(nx,bpSliceY,nz)]===BLK.BEACON||vType[vIdx(nx,bpSliceY,nz)]===BLK.FORGE))
+              drawBox(wx+ox, wy, wz+oz, sx, 0.14, sz, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], pwr?1.15:0.4);
+          }
+          if (inBounds(x,bpSliceY+1,z) && (vFiber[vIdx(x,bpSliceY+1,z)]||vType[vIdx(x,bpSliceY+1,z)]===BLK.CRYSTAL||vType[vIdx(x,bpSliceY+1,z)]===BLK.BEACON||vType[vIdx(x,bpSliceY+1,z)]===BLK.FORGE))
+            drawBox(wx, wy+0.32, wz, 0.18, 0.34, 0.18, TEX.crystal, [1,0.92,0.25,1], 1.2);
+          if (inBounds(x,bpSliceY-1,z) && (vFiber[vIdx(x,bpSliceY-1,z)]||vType[vIdx(x,bpSliceY-1,z)]===BLK.CRYSTAL||vType[vIdx(x,bpSliceY-1,z)]===BLK.BEACON||vType[vIdx(x,bpSliceY-1,z)]===BLK.FORGE))
+            drawBox(wx, wy-0.32, wz, 0.18, 0.34, 0.18, TEX.crystal, [0.25,0.95,1,1], 1.2);
+        }
+      }
+      if (isBlueprintMode && bpTab === 2) {
+        gl.depthMask(false);
+        if (bpCopySubMode === 'copy' && isDragBp && dragStart && dragCur) {
+          const minX=Math.min(dragStart.x,dragCur.x), maxX=Math.max(dragStart.x,dragCur.x), minZ=Math.min(dragStart.z,dragCur.z), maxZ=Math.max(dragStart.z,dragCur.z);
+          drawBox((minX+maxX+1)/2-HALF_X, bpSliceY+1.5, (minZ+maxZ+1)/2-HALF_Z, maxX-minX+1.06, 3.2, maxZ-minZ+1.06, TEX.crystal, [0.98,0.82,0.2,0.34], 0.9, 1.0);
+        } else if (bpCopySubMode === 'paste' && savedBp && rayPick.sliceCell) {
+          for (const b of savedBp.blocks) {
+            const [rx,rz] = rotateOffset(b.x, b.z, savedBp.w, savedBp.d, ghostRot);
+            const tx=rayPick.sliceCell.x+rx, ty=bpSliceY+b.y, tz=rayPick.sliceCell.z+rz;
+            if (inBounds(tx,ty,tz)) drawBox(tx-HALF_X+0.5, ty+0.5, tz-HALF_Z+0.5, 0.98, 0.98, 0.98, TEX.crystal, [0.25,0.92,1,0.44], 0.95, 1.0);
+          }
+        }
+        gl.depthMask(true);
+      }
+      const curPrev = isBlueprintMode ? rayPick.sliceCell : (isBuildMode ? rayPick.place : null);
+      if (curPrev && !(isBlueprintMode && bpTab===2 && bpCopySubMode==='paste')) {
+        gl.depthMask(false);
+        drawBox(curPrev.x-HALF_X+0.5, curPrev.y+0.5, curPrev.z-HALF_Z+0.5, 1.03, 1.03, 1.03, TEX.crystal, isBlueprintMode?[0.25,0.95,1,0.46]:[0.98,0.82,0.25,0.42], 0.9, 1.0);
+        gl.depthMask(true);
+      }
+
+      // === PASS 2: 2.5D PIXEL SPRITES, HEATMAP & SHADOWS ===
+      gl.useProgram(spriteProg); gl.bindVertexArray(quadGeo.vao);
+      gl.uniformMatrix4fv(uSpr.vp, false, cam.viewProj);
+      gl.uniform3fv(uSpr.lPos, lPos); gl.uniform3fv(uSpr.lCol, lCol); gl.uniform1fv(uSpr.lRad, lRad); gl.uniform1i(uSpr.lCnt, lc);
+      gl.uniform1i(uSpr.tex, 0);
+
+      function drawQuad(tex, pos, size, right, up, tint, flipX=0, flash=0, lit=0) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform3fv(uSpr.pos, pos); gl.uniform2fv(uSpr.size, size);
+        gl.uniform3fv(uSpr.right, right); gl.uniform3fv(uSpr.up, up);
+        gl.uniform4fv(uSpr.tint, tint); gl.uniform1f(uSpr.flipX, flipX);
+        gl.uniform1f(uSpr.flash, flash); gl.uniform1f(uSpr.lit, lit);
+        gl.drawArrays(gl.TRIANGLES, 0, quadGeo.count);
+      }
+
+      if (isBlueprintMode) {
+        gl.depthMask(false);
+        for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
+          const i=vIdx(x,bpSliceY,z), wx=x-HALF_X+0.5, wz=z-HALF_Z+0.5;
+          if (bpTab===0) {
+            const lr=lightR[i], lg=lightG[i], lb=lightB[i], tot=lr+lg+lb;
+            if (tot>0) { const mx=Math.max(lr,lg,lb,1); drawQuad(TEX.gridTile,[wx,bpSliceY+0.08,wz],[0.96,0.96],[1,0,0],[0,0,1],[lr/mx,lg/mx,lb/mx,Math.min(0.72,0.16+(tot/120)*0.55)]); }
+            else drawQuad(TEX.gridTile,[wx,bpSliceY+0.05,wz],[0.96,0.96],[1,0,0],[0,0,1],[0.35,0.55,0.85,0.14]);
+          } else drawQuad(TEX.gridTile,[wx,bpSliceY+0.06,wz],[0.98,0.98],[1,0,0],[0,0,1],[0.32,0.68,1.0,0.22]);
+        }
+        gl.depthMask(true);
+      }
+
+      if (!isOrtho) {
+        gl.depthMask(false);
+        const pSup = getSupportHeight(player.x, player.z, player.y, true);
+        drawQuad(TEX.glow, [player.x, pSup+0.04, player.z], [0.95,0.95], [1,0,0], [0,0,1], [0,0,0,0.55]);
+        for (const en of enemies) {
+          if (en.hp<=0) continue;
+          drawQuad(TEX.glow, [en.x, en.y+0.04, en.z], [en.r*2.1,en.r*2.1], [1,0,0], [0,0,1], [0,0,0,0.55]);
+          if (en.telegraph>0) {
+            const rad = en.kind==='boss'?(en.atkType===0?7.6:3.6):(en.kind==='golem'?5.2:2.0);
+            drawQuad(TEX.ring, [en.x, en.y+0.07, en.z], [rad,rad], [1,0,0], [0,0,1], [1,0.18,0.22,0.65+Math.sin(timeSec*26)*0.28]);
+          }
+        }
+        for (const rz of runeZones) drawQuad(TEX.ring, [rz.x,rz.y,rz.z], [rz.radius*2,rz.radius*2], [1,0,0], [0,0,1], [rz.col[0],rz.col[1],rz.col[2],0.9]);
+        gl.depthMask(true);
+
+        for (const en of enemies) {
+          if (en.hp<=0) continue;
+          const tex = en.kind==='boss'?TEX.boss:(en.kind==='golem'?TEX.golem:(en.kind==='stalker'?TEX.stalker:TEX.slime));
+          const sz = en.kind==='boss'?[2.85,2.85]:(en.kind==='golem'?[1.7,1.7]:[1.3,1.3]);
+          const bob = en.kind==='boss' ? Math.sin(timeSec*3.2)*0.14 : (en.kind==='slime'?Math.abs(Math.sin(timeSec*6))*0.12:0);
+          drawQuad(tex, [en.x, en.y+sz[1]*0.48+bob, en.z], sz, cam.right, cam.up, en.slow>0?[0.65,0.9,1.2,1]:[1,1,1,1], en.facingRight?0:1, en.hitFlash>0?1:0, 1);
+          if (en.kind!=='boss' && en.hp < en.maxHp) {
+            drawQuad(TEX.glow, [en.x, en.y+sz[1]+0.15, en.z], [1.1*(en.hp/en.maxHp), 0.14], cam.right, cam.up, [0.96,0.25,0.35,0.95]);
+          }
+        }
+        const bob = (Math.hypot(player.vx,player.vz)>0.6 && player.grounded) ? Math.abs(Math.sin(timeSec*16))*0.13 : Math.sin(timeSec*3.5)*0.03;
+        drawQuad(TEX.hero, [player.x, player.y+0.72+bob, player.z], [1.45*(player.attackAnim>0?1.12:1), 1.45], cam.right, cam.up, [1,1,1,1], player.facingRight?0:1, player.hitFlash>0?1:0, 1);
+      }
+
+      // === PASS 3: ADDITIVE LUMINOUS BEAMS, LOOT ORBS, TORCH BLOOM & VFX ===
+      gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+      // Open-air beams with visible distance decay!
+      for (const seg of beamSegments) {
+        if (isBlueprintMode && seg.y > bpSliceY) continue;
+        const x1=seg.x1-HALF_X+0.5, z1=seg.z1-HALF_Z+0.5, x2=seg.x2-HALF_X+0.5, z2=seg.z2-HALF_Z+0.5;
+        const dx=x2-x1, dz=z2-z1, len=Math.hypot(dx,dz); if (len<0.05) continue;
+        const midX=(x1+x2)/2, midZ=(z1+z2)/2, by=seg.y+0.54, rgb=maskToRgb(seg.mask), avgP=(seg.p1+seg.p2)*0.5;
+        const thick = Math.max(0.14, Math.min(0.44, 0.14+(avgP/92)*0.32)), al = Math.max(0.32, Math.min(0.95, 0.25+(avgP/92)*0.7));
+        const dv=[dx/len,0,dz/len], pv=[-dz/len,0,dx/len];
+        drawQuad(TEX.glow, [midX,by,midZ], [len+0.35, thick*1.75], dv, pv, [rgb[0],rgb[1],rgb[2],al]);
+        drawQuad(TEX.glow, [midX,by,midZ], [len+0.2, thick*0.52], dv, pv, [1,1,1,al*0.85]);
+        if (!isOrtho) drawQuad(TEX.glow, [midX,by,midZ], [len+0.35, thick*1.4], dv, [0,1,0], [rgb[0],rgb[1],rgb[2],al*0.8]);
+      }
+
+      // Radiant Auras, Overclocked Beacons, Forge Halo & Torch Blooms
+      for (const {x,y,z,i} of exposedList) {
+        if (isBlueprintMode && y > bpSliceY) continue;
+        const t = vType[i], wx = x-HALF_X+0.5, wz = z-HALF_Z+0.5;
+        if (t===BLK.CRYSTAL) {
+          const rgb = maskToRgb(vMeta[i]>>2);
+          drawQuad(TEX.glow, [wx,y+0.09,wz], [3.2,3.2], [1,0,0], [0,0,1], [rgb[0],rgb[1],rgb[2],0.26]);
+        } else if (t===BLK.BEACON) {
+          const ev = beaconEval.get(i); if (!ev||ev.status===0) continue;
+          const rgb=maskToRgb(ev.filter||7), over=ev.status===2, hs=over?4.8:2.5, ws=over?1.5:0.85;
+          if (!isOrtho) {
+            drawQuad(TEX.glow, [wx,y+hs*0.5+0.5,wz], [ws,hs], cam.right, cam.up, [rgb[0],rgb[1],rgb[2],over?0.82:0.55]);
+            drawQuad(TEX.glow, [wx,y+hs*0.5+0.5,wz], [ws*0.35,hs], cam.right, cam.up, [1,1,1,over?0.95:0.65]);
+          } else drawQuad(TEX.glow, [wx,y+0.65,wz], [over?2.2:1.3, over?2.2:1.3], [1,0,0], [0,0,1], [rgb[0],rgb[1],rgb[2],0.8]);
+        } else if (t===BLK.FORGE && forgeLightState.status>0 && !isOrtho) {
+          const over = forgeLightState.status===2;
+          drawQuad(TEX.glow, [wx,y+1.25,wz], [over?2.4:1.4, over?2.4:1.4], cam.right, cam.up, [1,0.65,0.2,over?0.65:0.35]);
+        }
+      }
+      for (const [tx,ty,tz] of torchPts) drawQuad(TEX.glow, [tx,ty,tz], [1.45,1.45], cam.right, cam.up, [1,0.58,0.18,0.74]);
+
+      // Bouncing World Loot Orbs (with Vertical Rarity Light Pillars!)
+      for (const lo of lootOrbs) {
+        const pulse = 0.75 + Math.sin(timeSec*7+lo.x)*0.2;
+        drawQuad(TEX.glow, [lo.x, lo.y+0.2, lo.z], [0.65, 0.65], cam.right, cam.up, [lo.color[0],lo.color[1],lo.color[2], 0.95]);
+        if (lo.kind === 'item') drawQuad(TEX.glow, [lo.x, lo.y+1.1, lo.z], [0.42, 2.2], cam.right, cam.up, [lo.color[0],lo.color[1],lo.color[2], pulse*0.72]);
+      }
+
+      for (const af of afterimages) drawQuad(TEX.hero, [af.x,af.y+0.72,af.z], [1.45,1.45], cam.right, cam.up, [af.col[0],af.col[1],af.col[2],af.life*2], af.facingRight?0:1);
+      for (const sl of slashes) { const rx=[Math.cos(sl.angle),0,Math.sin(sl.angle)], rz=[-Math.sin(sl.angle),0,Math.cos(sl.angle)]; drawQuad(TEX.slash,[sl.x,sl.y,sl.z],[sl.size,sl.size],rx,rz,[sl.col[0],sl.col[1],sl.col[2],sl.life/sl.maxLife]); }
+      for (const pr of projectiles) { drawQuad(TEX.glow,[pr.x,pr.y,pr.z],[pr.size*2.4,pr.size*2.4],cam.right,cam.up,[pr.col[0],pr.col[1],pr.col[2],0.95]); drawQuad(TEX.glow,[pr.x,pr.y,pr.z],[pr.size,pr.size],cam.right,cam.up,[1,1,1,1]); }
+      for (const pt of particles) drawQuad(TEX.glow,[pt.x,pt.y,pt.z],[pt.size*2,pt.size*2],cam.right,cam.up,[pt.col[0],pt.col[1],pt.col[2],pt.life/pt.maxLife]);
+
+      gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    }
+
+    // =========================================================================
+    // 12. EQUIPMENT MODAL, FORGE MODAL & BLUEPRINT UI LOGIC
+    // =========================================================================
+    function itemSummaryHtml(item, compareTo = null) {
+      const r = RARITIES[item.rarity];
+      const coreTxt = item.lightCore ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-white/10" style="color:${CORE_INFO[item.lightCore].col}">${CORE_INFO[item.lightCore].tag}</span>` : '';
+      let deltaHtml = '';
+      if (compareTo && compareTo.id !== item.id) {
+        const dAtk = (item.atk||0) - (compareTo.atk||0), dHp = (item.hp||0) - (compareTo.hp||0), dAr = (item.armor||0) - (compareTo.armor||0);
+        const parts = [];
+        if (dAtk) parts.push(`<span class="${dAtk>0?'text-emerald-400':'text-rose-400'}">攻${dAtk>0?'+':''}${dAtk}</span>`);
+        if (dHp) parts.push(`<span class="${dHp>0?'text-emerald-400':'text-rose-400'}">命${dHp>0?'+':''}${dHp}</span>`);
+        if (dAr) parts.push(`<span class="${dAr>0?'text-emerald-400':'text-rose-400'}">甲${dAr>0?'+':''}${dAr}</span>`);
+        if (parts.length) deltaHtml = `<div class="pt-1 text-xs font-mono">对比已穿戴: ${parts.join(' · ')}</div>`;
+      }
+      return `
+        <div class="flex items-center justify-between gap-2">
+          <strong style="color:${r.color}">[${r.name}] ${item.name}${coreTxt}</strong>
+          ${item.set && item.set !== 'none' ? `<span class="text-xs px-1.5 py-0.5 rounded bg-white/10" style="color:${SETS[item.set].col}">${SETS[item.set].name}</span>` : ''}
+        </div>
+        <div class="font-mono text-slate-200">${item.atk?`基础攻击 ${item.atk} `:''}${item.hp?`生命 +${item.hp} `:''}${item.armor?`护甲 +${item.armor}`:''}</div>
+        ${item.desc ? `<div class="text-amber-200">✦ ${item.desc}</div>` : ''}
+        ${item.lightCore ? `<div style="color:${CORE_INFO[item.lightCore].col}">◈ 光铸核：${CORE_INFO[item.lightCore].desc}</div>` : ''}
+        <div class="space-y-0.5 text-sky-200 font-mono">${(item.affixes||[]).map(a=>`<div>• ${a.label} +${a.val}${a.unit}</div>`).join('')}</div>
+        ${deltaHtml}
+      `;
+    }
+
+    function equipFromBag(bagIdx) {
+      const it = inventory[bagIdx]; if (!it) return;
+      let targetKey = it.slot;
+      if (it.slot === 'weapon') targetKey = activeWeaponSlot;
+      else if (it.slot === 'accessory') targetKey = !equipped.acc1 ? 'acc1' : (!equipped.acc2 ? 'acc2' : (!equipped.acc3 ? 'acc3' : 'acc1'));
+      const prev = equipped[targetKey];
+      equipped[targetKey] = it;
+      inventory.splice(bagIdx, 1);
+      if (prev) inventory.push(prev);
+      SFX.loot();
+      quests.equip1.done = true; renderQuests();
+      recomputeHeroStats();
+      renderEquipModal();
+      syncHudWeapons();
+      spawnCallout(`✓ 已穿戴 ${it.name}!`, RARITIES[it.rarity].color);
+    }
+
+    function renderEquipModal() {
+      document.getElementById('eqShards').textContent = manaShards;
+      document.getElementById('eqMobilityTags').textContent = heroStats.effects.has('double_jump') ? '✦ 已解锁二段跳!' : '提示: 穿戴风行羽靴解锁二段跳';
+      document.getElementById('statGrid').innerHTML = `
+        <div>攻击力: <strong class="text-amber-300">${heroStats.atk}</strong></div>
+        <div>最大生命: <strong class="text-rose-300">${heroStats.maxHp}</strong></div>
+        <div>护甲值: <strong class="text-slate-200">${heroStats.armor}</strong></div>
+        <div>暴击率: <strong class="text-yellow-300">${heroStats.crit}%</strong></div>
+        <div>暴击伤害: <strong class="text-yellow-300">${heroStats.critDmg}%</strong></div>
+        <div>攻击速度: <strong class="text-sky-300">${heroStats.atkSpd}%</strong></div>
+        <div>移动速度: <strong class="text-emerald-300">${heroStats.moveSpd}%</strong></div>
+        <div>冷却缩减: <strong class="text-purple-300">${heroStats.cdr}%</strong></div>
+      `;
+      const sBox = document.getElementById('setBonusList');
+      const activeSets = ['gale','warden','arcanist'].map(k => {
+        const c = heroStats.sets[k], s = SETS[k];
+        if (!c) return null;
+        return `<div class="p-1.5 rounded bg-white/5 border border-white/10">
+          <div class="font-bold" style="color:${s.col}">${s.name} (${c}/3)</div>
+          <div class="${c>=2?'text-emerald-300':'text-slate-500'}">2件: ${s.b2}</div>
+          <div class="${c>=3?'text-amber-300':'text-slate-500'}">3件: ${s.b3}</div>
+        </div>`;
+      }).filter(Boolean);
+      sBox.innerHTML = activeSets.length ? activeSets.join('') : '<div class="text-slate-400">穿戴 2/3 件同套装防具激活强力流派效果</div>';
+
+      const slotLabels = [
+        ['mainWeapon','主武器 [1]'],['subWeapon','副武器 [2]'],
+        ['helmet','头盔'],['chest','胸甲'],['boots','战靴'],
+        ['acc1','饰品槽 1'],['acc2','饰品槽 2'],['acc3','饰品槽 3']
+      ];
+      const eqGrid = document.getElementById('equippedSlotsGrid');
+      eqGrid.innerHTML = '';
+      for (const [key, lbl] of slotLabels) {
+        const it = equipped[key];
+        const d = document.createElement('div');
+        d.className = `p-2 rounded-lg border bg-black/35 text-xs flex items-center justify-between gap-2 ${it ? 'rarity-'+it.rarity : 'border-white/15'}`;
+        d.innerHTML = `
+          <span class="text-slate-400 shrink-0">${lbl}</span>
+          <span class="font-semibold truncate" style="color:${it?RARITIES[it.rarity].color:'#64748b'}">${it ? it.name : '空槽位'}</span>
+        `;
+        if (it) d.onmouseenter = () => { document.getElementById('itemCompareBox').innerHTML = itemSummaryHtml(it); };
+        eqGrid.appendChild(d);
+      }
+
+      document.getElementById('bagCount').textContent = inventory.length;
+      const bGrid = document.getElementById('bagGrid');
+      bGrid.innerHTML = '';
+      inventory.forEach((it, idx) => {
+        const b = document.createElement('button');
+        b.className = `w-full text-left p-2 rounded-lg border bg-black/40 hover:bg-white/10 text-xs flex items-center justify-between gap-2 cursor-pointer rarity-${it.rarity}`;
+        b.innerHTML = `
+          <span class="font-semibold truncate" style="color:${RARITIES[it.rarity].color}">[${RARITIES[it.rarity].name}] ${it.name}</span>
+          <span class="text-slate-400 shrink-0 font-mono">${it.affixes.length}词条</span>
+        `;
+        b.onmouseenter = () => {
+          const cmpKey = it.slot==='weapon'?activeWeaponSlot:(it.slot==='accessory'?'acc1':it.slot);
+          document.getElementById('itemCompareBox').innerHTML = itemSummaryHtml(it, equipped[cmpKey]);
+        };
+        b.onclick = () => equipFromBag(idx);
+        b.oncontextmenu = (e) => {
+          e.preventDefault();
+          const gain = 6 + it.rarity * 5;
+          manaShards += gain;
+          inventory.splice(idx, 1);
+          SFX.block(true);
+          renderEquipModal();
+          document.getElementById('itemCompareBox').innerHTML = `<div class="text-sky-300">✦ 已分解装备，获得 +${gain} 魔晶碎片！</div>`;
+        };
+        bGrid.appendChild(b);
+      });
+    }
+
+    function renderForgeModal() {
+      const st = forgeLightState;
+      document.getElementById('forgeShards').textContent = manaShards;
+      document.getElementById('forgeLiveStatus').textContent = st.status===2 ? '⚡ 满载超频' : (st.status===1 ? '✓ 正常运转' : '✕ 未供能（请用魔晶照亮锻造台）');
+      document.getElementById('forgeLiveRgb').textContent = `接收光谱 R:${st.r} G:${st.g} B:${st.b} · 总有效光强: ${st.total}`;
+      document.getElementById('forgeOddsText').textContent = st.status===2 ? '超频加成: 保底稀有 · 史诗/圣物率 ×3!' : (st.status===1 ? '标准运转: 精良~史诗' : '无光学供能: 仅产普通~精良');
+      const w = activeWeaponItem();
+      document.getElementById('forgeMainWeaponName').textContent = `[${RARITIES[w.rarity].name}] ${w.name} ${w.lightCore ? CORE_INFO[w.lightCore].tag : ''}`;
+    }
+
+    function rollForgeRarity() {
+      const roll = Math.random() * 100;
+      if (forgeLightState.status === 2) return roll < 36 ? 2 : (roll < 76 ? 3 : 4);
+      if (forgeLightState.status === 1) return roll < 42 ? 1 : (roll < 84 ? 2 : 3);
+      return roll < 68 ? 0 : 1;
+    }
+    function doForgeCraft(cat, cost) {
+      if (manaShards < cost) { document.getElementById('forgeResultLog').innerHTML = '<span class="text-rose-400">魔晶碎片不足！去东侧晶林打怪或分解多余装备获取魔晶。</span>'; return; }
+      manaShards -= cost;
+      const item = generateItem(cat, rollForgeRarity());
+      inventory.unshift(item);
+      SFX.forge();
+      quests.forge1.done = true; renderQuests();
+      renderForgeModal();
+      document.getElementById('forgeResultLog').innerHTML = `<div class="text-emerald-300 font-bold mb-1">🔨 光铸锻造成功！（已存入背包，可按 I 立即穿戴）</div>${itemSummaryHtml(item)}`;
+    }
+
+    function syncHudWeapons() {
+      const mw = equipped.mainWeapon, sw = equipped.subWeapon;
+      document.getElementById('hudMainName').textContent = `[1] ${mw.name}`;
+      document.getElementById('hudMainName').style.color = RARITIES[mw.rarity].color;
+      document.getElementById('hudMainCore').textContent = mw.lightCore ? CORE_INFO[mw.lightCore].tag : '';
+      document.getElementById('hudMainSkill').textContent = `技能: ${mw.skillName}`;
+      document.getElementById('hudSubName').textContent = `[2] ${sw.name}`;
+      document.getElementById('hudSubName').style.color = RARITIES[sw.rarity].color;
+      document.getElementById('hudSubCore').textContent = sw.lightCore ? CORE_INFO[sw.lightCore].tag : '';
+      document.getElementById('hudSubSkill').textContent = `技能: ${sw.skillName}`;
+      document.getElementById('slotMainBtn').classList.toggle('slot-active', activeWeaponSlot === 'mainWeapon');
+      document.getElementById('slotSubBtn').classList.toggle('slot-active', activeWeaponSlot === 'subWeapon');
+    }
+
+    function rotateOffset(x, z, w, d, rot) {
+      if (rot===0) return [x,z]; if (rot===1) return [d-1-z,x]; if (rot===2) return [w-1-x,d-1-z]; return [z,w-1-x];
+    }
+
+    function syncModesUI() {
+      document.getElementById('combatBar').classList.toggle('hidden', isBuildMode || isBlueprintMode);
+      document.getElementById('buildBar').classList.toggle('hidden', !isBuildMode || isBlueprintMode);
+      document.getElementById('blueprintBar').classList.toggle('hidden', !isBlueprintMode);
+      document.getElementById('ctElevator').classList.toggle('hidden', !isBlueprintMode);
+      document.getElementById('questBox').classList.toggle('hidden', isBlueprintMode);
+      document.getElementById('probeBox').classList.toggle('hidden', !isBlueprintMode && !isBuildMode);
+      document.getElementById('tiltShiftLayer').style.opacity = (isBlueprintMode || isOrtho) ? '0' : '1';
+
+      document.getElementById('btnCombatBuild').textContent = isBuildMode ? '🏗 自由建造中 (B回冒险)' : '⚔ 冒险模式 (B切建造)';
+      document.getElementById('btnBlueprint').textContent = isBlueprintMode ? '📐 退出蓝图 (Tab)' : '📐 正交蓝图 (Tab)';
+      document.getElementById('btnCamLock').textContent = camLocked ? '🔒 视角锁定 (L解锁)' : '🔓 视角自由 (L锁)';
+      document.getElementById('bpOrthoBtn').textContent = isOrtho ? '📐 V 90°正交: 开' : '📐 V 90°正交: 关';
+      document.getElementById('rotPropBtn').textContent = `R 朝向/形态: ${DIR_LIST[selectedDir].name} / ${SHAPE_NAMES[selectedShape]}`;
+
+      document.querySelectorAll('.bp-tab').forEach((el,i)=>el.classList.toggle('bp-tab-active', i===bpTab));
+      const hl = document.getElementById('bpHintLine');
+      if (bpTab === 0) hl.innerHTML = `<span>☀ 实时显示 <strong>Y=${bpSliceY}</strong> 光强热力图 · <strong>左键点色频信标</strong>直接调色</span><span class="font-mono text-amber-300">未亮(&lt;20) · 运转(20+) · ⚡超频(60+)</span>`;
+      else if (bpTab === 1) hl.innerHTML = `<span>═ <strong>左键拖拽</strong>一笔铺设暗线光缆（可穿实心墙！）· <strong>右键拖拽</strong>擦暗线不伤墙体</span><span class="font-mono text-sky-300">支持垂直立管跨层</span>`;
+      else hl.innerHTML = `<div class="flex items-center gap-1.5"><button id="subCopyBtn" class="px-2 py-0.5 rounded border ${bpCopySubMode==='copy'?'border-amber-400 bg-amber-500/25 text-amber-200':'border-white/20'} cursor-pointer">✂ 拖拽框选3D复制</button><button id="subPasteBtn" class="px-2 py-0.5 rounded border ${bpCopySubMode==='paste'?'border-sky-400 bg-sky-500/25 text-sky-200':'border-white/20'} cursor-pointer">👻 虚影粘贴 (R旋转90°)</button></div><span class="font-mono text-emerald-300">蓝图: ${savedBp.w}×${savedBp.d}×${savedBp.h} (${savedBp.blocks.length}块)</span>`;
+      const scb = document.getElementById('subCopyBtn'), spb = document.getElementById('subPasteBtn');
+      if (scb) scb.onclick = () => { bpCopySubMode='copy'; syncModesUI(); };
+      if (spb) spb.onclick = () => { bpCopySubMode='paste'; syncModesUI(); };
+
+      // Build CT Elevator
+      const box = document.getElementById('sliceButtons'); box.innerHTML = '';
+      for (let y=0;y<VH;y++) {
+        const b = document.createElement('button');
+        b.className = `px-2.5 py-0.5 rounded border text-xs font-mono cursor-pointer ${y===bpSliceY?'border-sky-400 bg-sky-500/35 text-white font-bold':'border-white/15 text-slate-300'}`;
+        b.textContent = `Y=${y}`; b.onclick = () => { bpSliceY=y; syncModesUI(); };
+        box.appendChild(b);
+      }
+      syncHudWeapons();
+    }
+
+    // Button Event Listeners
+    document.getElementById('startPlayBtn').onclick = () => {
+      initAudio(); SFX.loot(); demoStarted = true;
+      document.getElementById('startOverlay').classList.add('hidden');
+      spawnCallout('✦ 欢迎来到棱镜圣殿！', '#fde047');
+    };
+    document.getElementById('btnAudio').onclick = () => {
+      audioEnabled = !audioEnabled;
+      document.getElementById('btnAudio').textContent = audioEnabled ? '🔊 音效: 开' : '🔇 音效: 关';
+    };
+    document.getElementById('btnCombatBuild').onclick = () => { isBlueprintMode=false; isOrtho=false; isBuildMode=!isBuildMode; syncModesUI(); };
+    document.getElementById('btnBlueprint').onclick = () => { isBlueprintMode=!isBlueprintMode; isOrtho=isBlueprintMode; if (isBlueprintMode) { quests.bp1.done=true; renderQuests(); } syncModesUI(); };
+    document.getElementById('bpExitBtn').onclick = () => { isBlueprintMode=false; isOrtho=false; syncModesUI(); };
+    document.getElementById('bpOrthoBtn').onclick = () => { isOrtho=!isOrtho; syncModesUI(); };
+    document.getElementById('btnCamLock').onclick = () => { camLocked=!camLocked; syncModesUI(); };
+    document.getElementById('btnRespawn').onclick = () => { spawnWorldEnemies(); SFX.boss(); spawnCallout('↻ 晶林怪物与星棱巨像 Boss 已重新降临！', '#fbbf24'); };
+    document.getElementById('rotPropBtn').onclick = () => { selectedDir=(selectedDir+1)%4; selectedShape=(selectedShape+1)%3; syncModesUI(); };
+    document.getElementById('slotMainBtn').onclick = () => { activeWeaponSlot='mainWeapon'; player.swapHasteTimer=1.2; recomputeHeroStats(); syncHudWeapons(); };
+    document.getElementById('slotSubBtn').onclick = () => { activeWeaponSlot='subWeapon'; player.swapHasteTimer=1.2; recomputeHeroStats(); syncHudWeapons(); };
+
+    function toggleModal(id) {
+      const m = document.getElementById(id);
+      const other = id === 'equipModal' ? 'forgeModal' : 'equipModal';
+      document.getElementById(other).classList.add('hidden');
+      const opening = m.classList.contains('hidden');
+      m.classList.toggle('hidden');
+      if (opening) {
+        if (id === 'equipModal') renderEquipModal();
+        if (id === 'forgeModal') renderForgeModal();
+      }
+    }
+    document.getElementById('btnEquip').onclick = () => toggleModal('equipModal');
+    document.getElementById('closeEquipBtn').onclick = () => document.getElementById('equipModal').classList.add('hidden');
+    document.getElementById('btnForge').onclick = () => toggleModal('forgeModal');
+    document.getElementById('closeForgeBtn').onclick = () => document.getElementById('forgeModal').classList.add('hidden');
+
+    document.getElementById('craftWeaponBtn').onclick = () => doForgeCraft('weapon', 20);
+    document.getElementById('craftArmorBtn').onclick = () => doForgeCraft('armor', 18);
+    document.getElementById('craftAccBtn').onclick = () => doForgeCraft('accessory', 22);
+    document.getElementById('reforgeWeaponBtn').onclick = () => {
+      if (manaShards < 12) { document.getElementById('forgeResultLog').innerHTML = '<span class="text-rose-400">魔晶碎片不足 (需要 12)！</span>'; return; }
+      manaShards -= 12;
+      const w = activeWeaponItem();
+      w.affixes = rollAffixes(w.rarity);
+      SFX.forge(); quests.forge1.done = true; renderQuests();
+      recomputeHeroStats(); renderForgeModal(); syncHudWeapons();
+      document.getElementById('forgeResultLog').innerHTML = `<div class="text-amber-300 font-bold mb-1">✦ 词条重铸完成！</div>${itemSummaryHtml(w)}`;
+    };
+    document.querySelectorAll('.core-infuse-btn').forEach(b => b.onclick = () => {
+      if (manaShards < 15) { document.getElementById('forgeResultLog').innerHTML = '<span class="text-rose-400">魔晶碎片不足 (需要 15)！</span>'; return; }
+      manaShards -= 15;
+      const cid = Number(b.dataset.core), w = activeWeaponItem();
+      w.lightCore = cid; SFX.forge(); quests.forge1.done = true; renderQuests();
+      recomputeHeroStats(); renderForgeModal(); syncHudWeapons();
+      document.getElementById('forgeResultLog').innerHTML = `<div class="text-emerald-300 font-bold">✦ 成功镶嵌【${CORE_INFO[cid].name}】至 ${w.name}！刀光与战斗特效已实时升级！</div>`;
+    });
+
+    document.querySelectorAll('.bp-tab').forEach(b => b.onclick = () => { bpTab = Number(b.dataset.bptab); syncModesUI(); });
+    document.querySelectorAll('.build-slot').forEach(b => b.onclick = () => {
+      selectedBlock = Number(b.dataset.b);
+      document.querySelectorAll('.build-slot').forEach(el => el.classList.toggle('slot-active', el === b));
+    });
+    document.querySelectorAll('.col-btn').forEach(b => b.onclick = () => {
+      selectedColor = Number(b.dataset.col);
+      document.querySelectorAll('.col-btn').forEach(el => el.classList.remove('ring-2','ring-white'));
+      b.classList.add('ring-2','ring-white');
+    });
+
+    // Canvas Mouse & Keyboard Controls
+    canvas.addEventListener('mousemove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      mouseNdc.x = ((e.clientX-r.left)/r.width)*2 - 1;
+      mouseNdc.y = -(((e.clientY-r.top)/r.height)*2 - 1);
+      if (isBlueprintMode && isDragBp && rayPick.sliceCell) {
+        dragCur = rayPick.sliceCell;
+        if (bpTab === 1) { setFiber(dragCur.x, bpSliceY, dragCur.z, !dragRight); recomputeWorld(); }
+      }
+    });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => {
+      if (isModalOpen()) return;
+      initAudio();
+      if (isBlueprintMode) {
+        const c = rayPick.sliceCell; if (!c) return;
+        if (bpTab === 0 && getV(c.x,c.y,c.z)===BLK.BEACON) {
+          const cur=getM(c.x,c.y,c.z), nxt=FILTER_CYCLE[(FILTER_CYCLE.indexOf(cur)+1)%FILTER_CYCLE.length];
+          setV(c.x,c.y,c.z,BLK.BEACON,nxt); recomputeWorld(); SFX.block(false);
+          spawnCallout(`信标色频 → ${COLOR_META[nxt].name}`, '#fde047');
+        } else if (bpTab === 1) {
+          isDragBp = true; dragRight = (e.button===2);
+          setFiber(c.x, bpSliceY, c.z, !dragRight); recomputeWorld(); SFX.block(dragRight);
+        } else if (bpTab === 2) {
+          if (bpCopySubMode === 'copy') { isDragBp = true; dragStart = {...c}; dragCur = {...c}; }
+          else {
+            for (const b of savedBp.blocks) {
+              const [rx,rz] = rotateOffset(b.x, b.z, savedBp.w, savedBp.d, ghostRot);
+              const tx=c.x+rx, ty=bpSliceY+b.y, tz=c.z+rz;
+              if (!inBounds(tx,ty,tz) || ty===0) continue;
+              let m = b.m; if (b.t===BLK.CRYSTAL) m = ((m>>2)<<2) | (((m&3)+ghostRot)%4);
+              if (b.t!==BLK.AIR) setV(tx,ty,tz,b.t,m);
+              if (b.f) setFiber(tx,ty,tz,true);
+            }
+            recomputeWorld(); SFX.forge(); spawnCallout('✦ 蓝图虚影一键施工完成!', '#4ade80');
+          }
+        }
+        return;
+      }
+      if (isBuildMode) {
+        if (e.button === 2) {
+          if (!rayPick.hit || rayPick.hit.y===0) return;
+          const {x,y,z} = rayPick.hit;
+          if (getV(x,y,z)===BLK.FORGE) { spawnCallout('光铸锻造台不可拆除', '#94a3b8'); return; }
+          setV(x,y,z,BLK.AIR); recomputeWorld(); SFX.block(true);
+          spawnParticles(x-HALF_X+0.5, y+0.5, z-HALF_Z+0.5, [0.8,0.78,0.72], 10, 3.5);
+        } else {
+          if (rayPick.hit && getV(rayPick.hit.x,rayPick.hit.y,rayPick.hit.z)===BLK.BEACON && selectedBlock===BLK.BEACON) {
+            const cur=getM(rayPick.hit.x,rayPick.hit.y,rayPick.hit.z), nxt=FILTER_CYCLE[(FILTER_CYCLE.indexOf(cur)+1)%FILTER_CYCLE.length];
+            setV(rayPick.hit.x,rayPick.hit.y,rayPick.hit.z,BLK.BEACON,nxt); recomputeWorld(); SFX.block(false);
+            spawnCallout(`信标色频 → ${COLOR_META[nxt].name}`, '#fde047'); return;
+          }
+          if (!rayPick.place) return;
+          const {x,y,z} = rayPick.place;
+          let meta = selectedShape;
+          if (selectedBlock===BLK.CRYSTAL) meta = (([1,2,4,7].includes(selectedColor)?selectedColor:7)<<2) | selectedDir;
+          else if (selectedBlock===BLK.MIRROR) meta = selectedDir % 2;
+          else if (selectedBlock===BLK.BEACON) meta = selectedColor;
+          setV(x,y,z,selectedBlock,meta); recomputeWorld(); SFX.block(false);
+          spawnParticles(x-HALF_X+0.5, y+0.5, z-HALF_Z+0.5, maskToRgb(selectedColor), 10, 3.2);
+        }
+      } else {
+        if (e.button === 0) { mouseDownLeft = true; player.bufAtk = 0.14; }
+        else if (e.button === 2) triggerWeaponSkill();
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) mouseDownLeft = false;
+      if (isBlueprintMode && isDragBp) {
+        if (bpTab===2 && bpCopySubMode==='copy' && dragStart && dragCur) {
+          const minX=Math.min(dragStart.x,dragCur.x), maxX=Math.max(dragStart.x,dragCur.x), minZ=Math.min(dragStart.z,dragCur.z), maxZ=Math.max(dragStart.z,dragCur.z);
+          const maxY=Math.min(VH-1, bpSliceY+3), blocks=[];
+          for (let y=bpSliceY;y<=maxY;y++) for (let z=minZ;z<=maxZ;z++) for (let x=minX;x<=maxX;x++) {
+            const i=vIdx(x,y,z); if (vType[i]!==BLK.AIR||vFiber[i]) blocks.push({ x:x-minX, y:y-bpSliceY, z:z-minZ, t:vType[i], m:vMeta[i], f:vFiber[i] });
+          }
+          if (blocks.length) {
+            savedBp = { w:maxX-minX+1, h:maxY-bpSliceY+1, d:maxZ-minZ+1, blocks };
+            bpCopySubMode = 'paste'; syncModesUI(); SFX.loot();
+            spawnCallout(`📐 已捕获 3D 蓝图 (${blocks.length} 块)!`, '#38bdf8');
+          }
+        }
+        isDragBp = false; dragStart = dragCur = null;
+      }
+    });
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (isOrtho) cam.orthoHalf = Math.max(4.5, Math.min(14.5, cam.orthoHalf + e.deltaY*0.005));
+      else cam.dist = Math.max(8.5, Math.min(22.0, cam.dist + e.deltaY*0.009));
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Escape') { document.getElementById('equipModal').classList.add('hidden'); document.getElementById('forgeModal').classList.add('hidden'); return; }
+      if (!demoStarted) return;
+      if (e.code === 'KeyI') { toggleModal('equipModal'); return; }
+      if (e.code === 'KeyG') { toggleModal('forgeModal'); return; }
+      if (isModalOpen()) return;
+
+      if (e.code === 'Tab') { isBlueprintMode=!isBlueprintMode; isOrtho=isBlueprintMode; if (isBlueprintMode) { quests.bp1.done=true; renderQuests(); } syncModesUI(); return; }
+      if (e.code === 'KeyV') { isOrtho=!isOrtho; syncModesUI(); return; }
+      if (e.code === 'KeyB') { isBlueprintMode=false; isOrtho=false; isBuildMode=!isBuildMode; syncModesUI(); return; }
+      if (e.code === 'KeyL') { camLocked=!camLocked; syncModesUI(); return; }
+      if (e.code === 'PageUp') { bpSliceY=Math.min(VH-1, bpSliceY+1); syncModesUI(); return; }
+      if (e.code === 'PageDown') { bpSliceY=Math.max(0, bpSliceY-1); syncModesUI(); return; }
+      if (e.code === 'KeyR') {
+        if (isBlueprintMode && bpTab===2) { ghostRot=(ghostRot+1)%4; spawnCallout(`虚影旋转 ${ghostRot*90}°`, '#38bdf8'); }
+        else { selectedDir=(selectedDir+1)%4; selectedShape=(selectedShape+1)%3; syncModesUI(); }
+        return;
+      }
+      if (e.code === 'KeyC') { player.dropThrough = 0.22; return; }
+      if (e.code === 'Space' && !isOrtho) {
+        if (player.grounded || player.coyote > 0) {
+          player.vy = 10.0; player.grounded = false; player.coyote = 0; SFX.jump(false);
+          spawnParticles(player.x, player.y+0.1, player.z, [0.85,0.9,0.95], 6, 2.2);
+        } else if (player.airJumpsLeft > 0) {
+          player.vy = 9.6; player.airJumpsLeft--; SFX.jump(true);
+          spawnParticles(player.x, player.y+0.1, player.z, [1.0,0.88,0.35], 12, 3.8);
+          spawnCallout('✦ 羽靴二段跳!', '#fde047');
+        }
+      }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') player.bufDash = 0.14;
+      if (e.code === 'KeyF' && !isBuildMode && !isBlueprintMode) triggerWeaponSkill();
+
+      const num = Number(e.key);
+      if (e.key >= '0' && e.key <= '9') {
+        if (isBlueprintMode && num>=1 && num<=3) { bpTab = num-1; syncModesUI(); }
+        else if (isBuildMode && !isBlueprintMode) {
+          const map = [BLK.TORCH, BLK.DIRT, BLK.STONE, BLK.WOOD, BLK.GLASS, BLK.PLATFORM, BLK.CRYSTAL, BLK.MIRROR, BLK.PRISM, BLK.BEACON];
+          selectedBlock = map[num];
+          document.querySelectorAll('.build-slot').forEach(el => el.classList.toggle('slot-active', Number(el.dataset.b) === selectedBlock));
+        } else if (!isBuildMode) {
+          if (num === 1) { activeWeaponSlot='mainWeapon'; player.swapHasteTimer=1.2; recomputeHeroStats(); syncHudWeapons(); }
+          if (num === 2) { activeWeaponSlot='subWeapon'; player.swapHasteTimer=1.2; recomputeHeroStats(); syncHudWeapons(); }
+        }
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    syncModesUI();
+    let lastT = performance.now(), fpsAcc = 0, fpsCnt = 0;
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      update(dt);
+      render(now / 1000);
+
+      fpsAcc += dt; fpsCnt++;
+      if (fpsAcc >= 0.4) { document.getElementById('fpsReadout').textContent = `${Math.round(fpsCnt/fpsAcc)} FPS`; fpsAcc=0; fpsCnt=0; }
+      document.getElementById('hpBar').style.width = `${(player.hp/player.maxHp)*100}%`;
+      document.getElementById('hpText').textContent = `${player.hp} / ${player.maxHp}`;
+      document.getElementById('stamBar').style.width = `${(player.stamina/player.maxStamina)*100}%`;
+      document.getElementById('stamText').textContent = `${Math.round(player.stamina)}`;
+      document.getElementById('shardCount').textContent = manaShards;
+      document.getElementById('atkSummary').textContent = heroStats.atk;
+      document.getElementById('critSummary').textContent = `${heroStats.crit}%`;
+      document.getElementById('cutawayBadge').classList.toggle('hidden', !player.inRoofedSpace || isBlueprintMode || isOrtho);
+
+      const scd = document.getElementById('skillCdText');
+      if (player.skillCd > 0) { scd.textContent = `${player.skillCd.toFixed(1)}s`; scd.className = 'font-mono font-bold text-slate-400'; }
+      else { scd.textContent = '就绪'; scd.className = 'font-mono font-bold text-emerald-300'; }
+
+      const br = document.getElementById('activeBuffRow');
+      const buffs = [];
+      if (player.buffTimer > 0) buffs.push(`✦ ${player.buffName} (${player.buffTimer.toFixed(1)}s)`);
+      if (player.perfectCritTimer > 0) buffs.push(`⚡ 疾风必暴 (${player.perfectCritTimer.toFixed(1)}s)`);
+      if (buffs.length) { br.classList.remove('hidden'); br.textContent = buffs.join(' · '); }
+      else br.classList.add('hidden');
+
+      if (isBlueprintMode || isBuildMode) {
+        const pc = isBlueprintMode ? rayPick.sliceCell : rayPick.hit;
+        const pb = document.getElementById('probeBox');
+        if (pc) {
+          const pi = vIdx(pc.x, pc.y, pc.z), bt = vType[pi];
+          let ex = '';
+          if (bt===BLK.BEACON) { const ev=beaconEval.get(pi); ex=` [${COLOR_META[ev.filter].name}:${ev.eff}${ev.status===2?'⚡超频':(ev.status===1?'✓':'✕')}]`; }
+          else if (bt===BLK.FORGE) ex = ` [锻造台:${forgeLightState.status===2?'⚡超频':(forgeLightState.status===1?'✓运转':'未供能')}]`;
+          pb.textContent = `探针(${pc.x},${pc.y},${pc.z}) ${BLK_NAMES[bt]} R:${lightR[pi]} G:${lightG[pi]} B:${lightB[pi]}${ex}`;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

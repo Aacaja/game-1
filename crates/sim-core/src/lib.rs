@@ -13,6 +13,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
+pub mod items;
+
 /// Spectral channel bitmask (supports WDM multiplexing & additive RGB mixing).
 pub mod spectrum {
     pub const NONE: u8 = 0;
