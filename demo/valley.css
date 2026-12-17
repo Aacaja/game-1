@@ -1,0 +1,106 @@
+body{background:#0e151b;color:#f7ebcc;font:14px/1.55 "PingFang SC",sans-serif;overflow:hidden}
+body>main{height:100dvh;display:grid;place-content:center}
+#viewportWrap{width:min(100vw,177.778dvh);isolation:isolate}
+#glCanvas{image-rendering:pixelated}
+#titleOverlay{display:flex;align-items:center;padding-left:8%;color:#fff2d4;background:linear-gradient(90deg,#091219f7,#101822c9 28%,transparent 69%),linear-gradient(0deg,#0c142080,transparent 45%);text-shadow:0 3px 12px #160b0b}
+#titleOverlay.hidden,.hidden{display:none!important}
+#viewportWrap:has(#titleOverlay:not(.hidden))>:not(#titleOverlay,#glCanvas,.tilt-shift-overlay,.vignette-overlay){visibility:hidden}
+#titleOverlay h1{font-size:clamp(40px,5.8vw,105px);letter-spacing:.14em;font-weight:900;line-height:1.45}
+.edition{font:12px Georgia;letter-spacing:.54em;color:#dfb875}
+#titleOverlay p{max-width:28em;line-height:2;letter-spacing:.08em;margin:1.4em 0 2.4em}
+#startBtn,#journal button{padding:.75em 2em;border:1px solid #d7ad6a;color:#ffe2a7;background:#101c25db;letter-spacing:.12em}
+#startBtn:hover,#journal button:not(:disabled):hover{background:#e5c288;color:#201622}
+#startBtn{min-width:15em;font-size:16px;background:linear-gradient(105deg,#774825eb,#30231ce6);box-shadow:inset 0 0 0 4px #20151591}
+.octo-panel,#combatBar,.octo-btn{border-radius:3px;background:linear-gradient(115deg,#101b25ed,#15232ae8);border-color:#c794525e;box-shadow:0 4px 18px #070b1244}
+#vitals,#questBox{pointer-events:none;background:linear-gradient(110deg,#0c1723ed,#0c172388);border:none;border-top:1px solid #e0b473ad;padding:12px 15px;text-shadow:0 1px 2px #040a10}
+#vitals{width:222px}#questBox{width:236px}
+#questList{color:#ffebc8;line-height:1.9}
+#topTools{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:7px;font-size:12px}
+#topTools button{background:#07111dc7;border-bottom:1px solid #b5925b;padding:6px 13px}
+#topTools button:hover{color:#ffcd76}
+#bossBarWrap:not(.hidden)~#topTools{display:none}
+#journal{position:absolute;inset:0;display:grid;place-items:center;z-index:28;background:#040910a1;backdrop-filter:blur(6px)}
+#journal article{width:min(730px,93%);max-height:88%;overflow:auto;padding:28px;border:1px solid #b98e57;background:linear-gradient(130deg,#162833,#111723);box-shadow:inset 0 0 0 5px #0a141e}
+#journal h2{font-size:24px;margin:6px 0 12px}
+#journal p{margin:12px 0;color:#d7d8d2}#journal b{color:#ffd18b}
+#journal button{font-size:12px;padding:8px 12px;margin:4px 2px}
+#journal button:disabled{opacity:.42}
+#journal footer{margin-top:15px;border-top:1px solid #c995553d;padding-top:12px}
+#clock,#gardenHint{color:#c0e2cd}
+#combatBar{font-size:12px}
+#combatBar .octo-btn.active{background:#1f4142!important;box-shadow:none;border-color:#98c5ab!important}
+#hpBar{background:linear-gradient(90deg,#9c343e,#ff9666)}
+#stamBar{background:linear-gradient(90deg,#22827e,#95e2cd)}
+#bossBarWrap{max-width:min(40%,520px)}
+#buildBar,#blueprintBar{max-height:30vh;overflow:auto}
+@media(max-width:1050px),(max-height:600px){#vitals,#questBox,#topTools,#combatBar,#ctElevator,#buildBar,#blueprintBar{zoom:.8}#titleOverlay p{margin:8px 0}#journal article{padding:15px}}
+#titleOverlay .worldBtn{display:block;color:#ead2a0;margin-top:15px;letter-spacing:2px;font-size:14px}
+#titleOverlay .worldBtn:hover{color:white}
+#circuitInfo{position:absolute;top:55px;left:50%;transform:translateX(-50%);background:#081824cc;padding:5px 12px;font-size:12px;color:#b4f5e6;pointer-events:none}
+#studio{position:absolute;inset:0;background:#040f18b5;display:grid;place-items:center;z-index:29;backdrop-filter:blur(6px)}
+#studio article{width:min(910px,94%);max-height:94%;overflow:auto;background:linear-gradient(126deg,#142d37,#101924 80%);border:1px solid #a18351;padding:24px 30px;box-shadow:0 20px 80px #06091499,inset 0 0 0 5px #091a21}
+#studio header,#studio nav,#studioItems.plans div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#studio header small{letter-spacing:.32em;font:11px Georgia;color:#c29c60}
+#studio h2{font-size:26px;letter-spacing:.16em}
+#studio button{color:#e5ded0;padding:8px 12px;background:#13232d;border:1px solid #68716c66;font-size:13px;text-align:left}
+#studio nav{justify-content:start;margin-top:14px;border-bottom:1px solid #68593f}
+#studio nav button{padding:8px 24px;border:none}
+#studio button.chosen,#studio button:hover,#studio #readCode{background:#6c4d2f;color:#ffdf9a}
+#studioStatus{padding:12px 0;color:#a8dfc9;min-height:46px}
+#studio section{display:flex;gap:14px}
+#studioItems{flex:1;display:grid;align-content:start;gap:6px;overflow:auto;max-height:min(40vh,340px)}
+#studioItems.parts{grid-template-columns:repeat(5,1fr)}
+#studioItems.parts button:before{content:"";display:inline-block;width:9px;height:9px;border:1px solid var(--chip);background:color-mix(in srgb,var(--chip) 55%,transparent);transform:rotate(45deg);margin-right:12px;box-shadow:0 0 8px var(--chip)}
+#studioItems.plans div button:first-child{flex:1}
+#codePane{width:55%}
+#codePane textarea,#codePane input{background:#08141e;border:1px solid #445359;width:100%;color:#b3eed8;font:13px/1.45 Menlo,monospace;padding:9px;user-select:text;-webkit-user-select:text;outline-color:#eac585;margin-bottom:6px}
+#codePane textarea{height:clamp(110px,26vh,250px);resize:vertical}
+#studio footer{font-size:12px;color:#abb9ba;line-height:1.85;margin-top:18px;padding-top:12px;border-top:1px solid #68593f}
+#sliceButtons{overflow:auto;max-height:50vh}
+@media(max-width:1060px){#studio article{padding:14px}#studio button{font-size:12px;padding:5px 8px}#topTools button{padding:5px 8px}}
+#glCanvas{image-rendering:auto}
+.vignette-overlay{background:radial-gradient(ellipse at 50% 49%,transparent 43%,rgba(3,13,29,.39) 100%)}
+.tilt-shift-overlay{backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+
+/* Temple encounter. The lower gauge tracks either shield, cast or recovery. */
+#bossBarWrap{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(39%,460px);padding:7px 14px;border-top:1px solid #e6be7b;color:#edd7ad;font-size:12px;pointer-events:none;background:linear-gradient(100deg,#0b1521ed,#221825eb);--cue:#8edee9}
+#bossBarWrap header,#bossBarWrap footer{display:flex;align-items:center;justify-content:space-between;gap:10px;white-space:nowrap}
+#bossBarWrap strong{font-size:15px;letter-spacing:.12em;color:#ffe3a3}
+#bossPhaseTag{color:#eca075;font-size:12px}
+#bossBarWrap .track{background:#040b16;height:6px;margin:4px 0}
+#bossBarWrap footer{color:var(--cue)}
+#bossBarWrap footer .track{height:3px;flex:1}
+#bossHpFill{height:100%;background:linear-gradient(90deg,#99344b,#e97851,#ffbe71);transition:width .12s}
+#bossGauge{height:100%;background:var(--cue)}
+#bossBarWrap[data-state=cast]{--cue:#ffae83}
+#bossBarWrap[data-state=break]{--cue:#ffe484}
+@media(max-width:1050px),(max-height:600px){#bossBarWrap{top:8px;padding:4px 9px;font-size:11px}#bossBarWrap strong{font-size:13px}}
+#journal header{display:flex;align-items:center;justify-content:space-between}
+#fieldGuide:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:14px 24px;margin:6px 0 20px}
+#fieldGuide>div{border-top:1px solid #94794f75;padding:12px 0 0;color:#d4d8ce;font-size:13px;line-height:1.7}
+#fieldGuide canvas{float:left;image-rendering:pixelated;width:64px;margin:0 12px 22px 0}
+#fieldGuide b,#fieldGuide small{display:block}
+#fieldGuide small{font-size:12px;color:#8bdbd5;margin:2px 0 5px}
+
+/* Town and peaceful exploration share utility actions, separate from the weapon bar. */
+#peaceBar:not([hidden]){display:flex;align-items:center;background:linear-gradient(105deg,#0a1a25f5,#132933f2);border:1px solid #99754999;padding:5px;box-shadow:0 4px 18px #070b1244;font-size:13px;color:#efdfbd}
+#peaceBar button{padding:8px 20px;letter-spacing:.07em}
+#peaceBar button+button{border-left:1px solid #b68b554d}
+#peaceBar #peaceStatus{background:#244445;color:#a4efda}
+#peaceBar button:disabled{opacity:.45}
+#peaceBar button:not(:disabled):hover,#peaceBar #peaceStatus:hover{background:#684828;color:#ffe8aa}
+#viewportWrap[data-peace=true] #areaState{color:#9ae5cb}
+#viewportWrap[data-peace=false] #areaState{color:#ffab83}
+#viewportWrap[data-peace=true] #vitals span:has(#atkSummary),#viewportWrap[data-peace=true] #vitals span:has(#critSummary){display:none}
+#departure:not([hidden]){display:flex;align-items:center;gap:12px;font-size:13px;color:#c7e8de;padding:8px 12px;background:#25424480;border-left:2px solid #9bd2b6}
+#departure button{white-space:nowrap}
+@media(max-width:1050px),(max-height:600px){#peaceBar button{padding:5px 14px}}
+#chapterPaths{margin-top:15px}
+#chapterPaths li{display:grid;grid-template-columns:42% 1fr;padding:7px 3px;border-bottom:1px solid #c9955529}
+#chapterPaths span,#chapterReward{font-size:13px}
+#chapterPaths span{color:#d3dbd5}
+#controls{padding:6px 0 14px}
+#controls summary{cursor:pointer;color:#9ddacf;font-size:13px;letter-spacing:.1em}
+#controls p{font-size:13px}
+#journal footer{position:sticky;bottom:-28px;background:#111c28;padding:10px 0}
+@media(max-width:1050px),(max-height:600px){#journal footer{bottom:-15px}#chapterPaths li{padding:4px 0;font-size:12px}#chapterPaths span,#chapterReward{font-size:12px}}

@@ -1,0 +1,7 @@
+{
+  "id": "lumen.organ",
+  "name": "蓝光琴键",
+  "color": 4,
+  "effect": "chime",
+  "expr": ["and", ["gt", "blue", 19], ["eq", ["mod", "tick", 10], 0]]
+}

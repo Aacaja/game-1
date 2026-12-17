@@ -1,0 +1,7 @@
+{
+  "id": "lumen.moon_gate",
+  "name": "月下感应门",
+  "color": 6,
+  "effect": "door",
+  "expr": ["or", "switch", ["and", "near", ["not", "day"]]]
+}

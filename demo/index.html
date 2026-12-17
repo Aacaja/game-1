@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>棱镜纪元 · PRISMATICA — 八方旅人风 HD-2D 完整可玩 Demo v2.0</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>棱镜纪元 · 余晖之谷</title>
+  <link rel="stylesheet" href="base.css">
+  <script src="atelier.js"></script>
   <style>
     .serif-jrpg { font-family: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif; }
     .viewport-wrap { position: relative; overflow: hidden; background: #0c0f1c; user-select: none; }
@@ -89,38 +90,13 @@
     .rarity-3 { border-color: #c084fc !important; box-shadow: inset 0 0 10px rgba(192,132,252,0.22); }
     .rarity-4 { border-color: #fbbf24 !important; box-shadow: inset 0 0 14px rgba(251,191,36,0.32); }
   </style>
+  <link rel="stylesheet" href="valley.css">
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen">
-  <div class="max-w-7xl mx-auto p-2.5 sm:p-3 space-y-2">
-    <!-- Top Classic JRPG Bar -->
-    <header class="octo-panel rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-base shrink-0 border border-amber-300/60" style="background: linear-gradient(135deg, #b45309 0%, #f59e0b 55%, #fef08a 100%); color: #1c1917;">
-          ❖
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="serif-jrpg text-base sm:text-lg font-bold tracking-wide text-amber-100 leading-tight">棱镜纪元 · PRISMATICA</h1>
-            <span class="text-xs px-2 py-0.5 rounded border border-amber-400/40 bg-amber-500/10 text-amber-200">HD-2D 完整试玩 Demo v2.0</span>
-          </div>
-          <p class="text-xs text-slate-300 truncate">实时PCF斜影 · 动态波光溪流 · 弱点破防BREAK动作战斗 · NPC任务商店 · 9槽词条光铸 · 原子体素建造</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button id="btnMode" class="octo-btn active px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">⚔ 冒险模式 (B建造)</button>
-        <button id="btnEquip" class="octo-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">🎒 装备词条 (I)</button>
-        <button id="btnForge" class="octo-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">🔨 光铸锻造 (G)</button>
-        <button id="btnBlueprint" class="octo-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">📐 正交蓝图 (Tab)</button>
-        <button id="btnBgm" class="octo-btn px-2 py-1.5 rounded-lg text-xs cursor-pointer">🎵 音乐音效: 开</button>
-        <button id="btnCamLock" class="octo-btn px-2 py-1.5 rounded-lg text-xs cursor-pointer">🔓 视角自由 (L锁)</button>
-        <button id="btnRespawn" class="octo-btn px-2 py-1.5 rounded-lg text-xs cursor-pointer">↻ 刷新怪物/Boss</button>
-      </div>
-    </header>
-
+<body class="antialiased m-0 p-0 min-h-screen">
+  <main>
     <!-- Main HD-2D Viewport -->
-    <div id="viewportWrap" class="viewport-wrap rounded-xl border border-amber-400/40 shadow-2xl">
-      <canvas id="glCanvas" width="1120" height="630"></canvas>
+    <div id="viewportWrap" class="viewport-wrap">
+      <canvas id="glCanvas" width="1600" height="900"></canvas>
       <div id="tiltShiftLayer" class="tilt-shift-overlay"></div>
       <div class="vignette-overlay"></div>
       <!-- Diegetic 3D-projected Enemy Shield/Weakness Tags & NPC Prompts -->
@@ -129,53 +105,32 @@
       <div id="fxOverlay" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
 
       <!-- ===================== TITLE SCREEN OVERLAY ===================== -->
-      <div id="titleOverlay" class="absolute inset-0 z-30 flex items-center justify-center p-4" style="background: radial-gradient(circle at 50% 42%, rgba(30,24,18,0.62) 0%, rgba(8,10,18,0.94) 100%);">
-        <div class="octo-panel max-w-xl w-full rounded-2xl p-6 sm:p-7 text-center space-y-4">
-          <div class="text-xs tracking-[0.28em] uppercase text-amber-300/90 font-semibold">✦ HD-2D ACTION SANDBOX RPG ✦</div>
-          <h2 class="serif-jrpg text-3xl sm:text-4xl font-bold tracking-widest text-amber-50 drop-shadow-[0_2px_12px_rgba(245,158,11,0.45)]">
-            棱 镜 纪 元
-          </h2>
-          <div class="text-xs tracking-[0.22em] text-amber-200/80 uppercase">— PRISMATICA : CHRONICLES OF LIGHT —</div>
-          <div class="h-px w-48 mx-auto bg-gradient-to-r from-transparent via-amber-400/70 to-transparent"></div>
-          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
-            踏入夕阳斜照的<strong>晨曦棱镜镇</strong>，漫步石桥流水与古老圣殿。体验融合<strong>「护盾破防 BREAK」</strong>的高机动多武器即时动作、与镇民对话接取悬赏交易、用<strong>明暗光色与原子体素</strong>超频锻造金色圣物，并揭开北侧圣殿的星棱之谜。
-          </p>
-          <div class="grid grid-cols-2 gap-2 text-left text-xs text-slate-200 bg-black/35 rounded-xl p-3 border border-amber-400/25">
-            <div><strong class="text-amber-300">WASD / 空格</strong>：8向位移 & 跳跃(羽靴二段跳)</div>
-            <div><strong class="text-amber-300">Shift</strong>：无敌帧闪避 / 极限反击破盾</div>
-            <div><strong class="text-sky-300">左键 / 右键(F)</strong>：连招破盾 & 武器专属技</div>
-            <div><strong class="text-sky-300">E / H / 1·2</strong>：NPC对话开箱 · 喝药 · 切武器</div>
-            <div><strong class="text-emerald-300">I / G</strong>：9槽装备套装词条 · 光铸锻造台</div>
-            <div><strong class="text-purple-300">B / Tab / Q·E</strong>：自由堆叠建造 · 正交蓝图 · 旋转</div>
-          </div>
-          <button id="startBtn" class="serif-jrpg w-full py-3 rounded-xl text-base font-bold tracking-widest cursor-pointer transition hover:brightness-110 shadow-lg border border-amber-200/70" style="background: linear-gradient(180deg, #d97706 0%, #92400e 100%); color: #fffbeb;">
-            ✦ 启 程 探 索 ✦
-          </button>
-        </div>
+      <div id="titleOverlay" class="absolute inset-0 z-30">
+        <section class="serif-jrpg">
+          <div class="edition">PRISMATICA　 /　 I</div>
+          <h1>棱镜纪元</h1>
+          <div class="text-amber-200 tracking-[.54em]">◇　余晖之谷　◇</div>
+          <p>在晨曦镇种花造屋，过桥寻宝，或北上挑战守望者。<br>想安静走走？在镇内按 Esc，选择漫游。</p>
+          <button id="startBtn">启程　　✦</button>
+          <button class="worldBtn" id="switchWorld">进入创造平原　↗</button>
+          <div class="mt-5 text-xs tracking-widest">WASD 移动　·　E 交互　·　Esc 手札与暂停</div>
+        </section>
       </div>
 
-      <!-- ===================== TOP-CENTER BOSS BAR (With Octopath Shield Gauge!) ===================== -->
-      <div id="bossBarWrap" class="hidden absolute top-3 left-1/2 -translate-x-1/2 w-[90%] max-w-lg octo-panel rounded-xl px-4 py-2 space-y-1.5">
-        <div class="flex items-center justify-between text-xs">
-          <div class="flex items-center gap-2">
-            <span class="serif-jrpg font-bold text-sm text-amber-200">星棱守望者 · 索拉里斯</span>
-            <span id="bossPhaseTag" class="text-rose-300 font-semibold"></span>
-          </div>
-          <div class="flex items-center gap-2 font-mono">
-            <span id="bossShieldBadge" class="px-1.5 py-0.5 rounded bg-sky-900/80 border border-sky-400/70 text-sky-200 font-bold">🛡 8</span>
-            <span class="text-amber-200 text-xs">弱点: ⚔ 🔫 🔥</span>
-          </div>
-        </div>
-        <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-amber-400/35">
-          <div id="bossHpFill" class="h-full transition-all duration-100" style="width:100%; background: linear-gradient(90deg, #b91c1c, #f59e0b, #fef08a);"></div>
-        </div>
-      </div>
+      <section id="bossBarWrap" class="hidden octo-panel">
+        <header>
+          <strong class="serif-jrpg">索拉里斯　<span id="bossPhaseTag"></span></strong>
+          <span>弱点　刀 · 铳 · 火</span>
+        </header>
+        <div class="track"><div id="bossHpFill"></div></div>
+        <footer><span id="bossShieldBadge"></span><div class="track"><div id="bossGauge"></div></div><span id="bossCue"></span></footer>
+      </section>
 
       <!-- ===================== TOP-LEFT TRAVELER HUD ===================== -->
-      <div class="octo-panel absolute top-3 left-3 rounded-xl px-3 py-2 space-y-1.5 text-xs w-60">
+      <div id="vitals" class="octo-panel absolute top-3 left-3 rounded-xl px-3 py-2 space-y-1.5 text-xs w-60">
         <div class="flex items-center justify-between border-b border-amber-400/20 pb-1">
-          <span class="serif-jrpg font-bold text-amber-200" id="heroNameHud">旅人 · 见习光剑士</span>
-          <span id="fpsReadout" class="font-mono text-slate-400">60 FPS</span>
+          <span class="serif-jrpg font-bold text-amber-200" id="heroNameHud">引光人　·　岚</span>
+          <span style="display:none" id="fpsReadout" class="font-mono text-slate-400">60 FPS</span>
         </div>
         <div class="space-y-1">
           <div class="flex justify-between"><span>HP</span><span id="hpText" class="font-mono text-rose-200">160 / 160</span></div>
@@ -197,10 +152,10 @@
       <!-- ===================== TOP-RIGHT CHAPTER QUESTS OR CT ELEVATOR ===================== -->
       <div id="questBox" class="octo-panel absolute top-3 right-3 rounded-xl p-2.5 text-xs w-64 space-y-1.5">
         <div class="flex items-center justify-between border-b border-amber-400/25 pb-1">
-          <span class="serif-jrpg font-bold text-amber-200">✦ 旅途手札</span>
+          <span id="areaState" class="serif-jrpg font-bold text-amber-200">安全区</span>
           <span id="zoneLabel" class="text-amber-300/90 font-semibold">晨曦棱镜镇</span>
         </div>
-        <ul id="questList" class="space-y-1 text-slate-200 leading-snug"></ul>
+        <div id="clock"></div><ul id="questList" class="space-y-1 text-slate-200 leading-snug"></ul>
         <div id="interactBanner" class="hidden pt-1.5 border-t border-amber-400/35 text-amber-200 font-bold animate-pulse"></div>
       </div>
 
@@ -209,8 +164,63 @@
         <div id="sliceButtons" class="flex flex-col-reverse gap-1"></div>
       </div>
 
+      <nav id="topTools"><button id="studioBtn">工坊 M</button><button id="openJournal">手札　Esc</button><button id="quickBuild">建造　B</button><button id="gardenHint">T 播种</button></nav>
+      <div id="circuitInfo" hidden></div>
+      <aside id="studio" class="hidden">
+        <article>
+          <header><div><small>PRISMATICA　 /　 WORKSHOP</small><h2 class="serif-jrpg">造物工坊</h2></div>
+            <button id="studioClose">返回世界　Esc</button></header>
+          <nav><button data-page="parts">器件箱</button><button data-page="plans">蓝图架</button><button data-page="mods">模组编辑器</button></nav>
+          <p id="studioStatus" role="status"></p>
+          <section><div id="studioItems"></div>
+            <div id="codePane" hidden>
+              <input id="planName" placeholder="为当前图纸命名" maxlength="26">
+              <textarea id="editor" spellcheck="false" placeholder="在这里粘贴器件或蓝图 JSON"></textarea>
+              <button id="readCode">载入代码</button> <button id="copyCode">复制代码</button>
+            </div>
+          </section>
+          <footer>信号每秒更新 5 次。金点指向前方，直通从背面读取，与门读取背面与左侧。<br>第一件作品可以从蓝图架开始。选中图纸后在空地左键放置，按 Tab 回到世界。</footer>
+        </article>
+      </aside>
+      <aside id="journal" class="hidden">
+        <article>
+          <div class="edition">FIELD JOURNAL</div>
+          <header><h2 class="serif-jrpg" id="chapter"></h2>
+            <button id="guideBtn" aria-controls="fieldGuide" aria-expanded="false">魔物图鉴</button>
+          </header>
+          <section id="fieldGuide" hidden></section>
+          <section id="travelNotes">
+          <div id="departure"><button id="tripMode"></button><span id="tripInfo"></span></div>
+          <div id="chapterRule">
+            <ul id="chapterPaths"></ul>
+            <p id="chapterReward"></p>
+          </div>
+          <details id="controls"><summary>操作与玩法速查</summary>
+          <p><b>引光</b>　站在空地按 T 播种，B 进入建造，按 6 选魔晶。选红、绿或蓝，在种子旁边一格左键放置，B 返回。持续照光 12 秒，站回花上按 T 采收。</p>
+          <p><b>营造</b>　右键拆除，R 旋转或换形。Tab 俯视，数字 2 铺光缆，3 复制建筑。Q / E 转镜头，滚轮缩放。野外建造时战斗暂停，回镇后威胁解除。</p>
+          <p><b>身法</b>　瞄准地形按 X 牵引，途中按空格脱钩起跳。贴墙按空格蹬墙，长按空格缓降。Shift 空中冲刺。按 [ 和 ] 调整俯角，滚轮调距离。</p>
+          <p><b>踏光</b>　纯蓝光在空中形成可行走的光桥。用镜子折转路径，C 下穿。红蓝双光能打开双色锁。日照板需要头顶无遮挡。</p>
+          <p><b>守阵</b>　将 9 号信标接上同色魔晶。光强达到 60 时，附近的红塔会自动破盾，绿塔治疗，蓝塔减速。每色每轮脉冲只触发一座。</p>
+          <p id="combatNotes"><b>迎战</b>　守望者举拳时退出红圈，张臂时侧移避开金线。蓄力后射向固定，半血后会向八方发射。用刀、铳或火削尽护盾，可打断蓄力，趁核心暴露时打出双倍伤害。</p>
+          <p><b>远行</b>　WASD 移动，空格跳，Shift 闪避，C 下穿平台。战区内左键攻击，右键或 F 武器技，1 / 2 换武器，H 喝药。E 交谈或开箱。穿上背包中的风行羽靴可二段跳。</p>
+          </details>
+          </section>
+          <div>
+            <button id="studioJournal">造物工坊 M</button><button class="worldBtn" id="travel">切换世界</button><button id="btnEquip">装备 I</button><button id="btnForge">光铸 G</button><button id="btnMode"></button><button id="btnBlueprint">蓝图 Tab</button>
+            <button id="btnBgm">音乐音效 · 开</button><button id="btnCamLock"></button>
+          </div>
+          <footer><button id="resume">继续</button><button id="manualSave">保存旅程</button><button id="nextRun">下一轮远征</button> <span id="saveState">自动保存 · 本机</span></footer>
+        </article>
+      </aside>
+
       <!-- ===================== BOTTOM ACTION BAR ===================== -->
       <div class="absolute bottom-3 left-1/2 -translate-x-1/2 w-[96%] max-w-4xl flex flex-col items-center gap-1.5">
+        <nav id="peaceBar" hidden>
+          <button id="peaceStatus"></button>
+          <button id="peaceBag">背包　I</button>
+          <button id="peaceForge">光铸　G</button>
+          <button id="peaceAction">交互　E</button>
+        </nav>
         <!-- Combat Hotbar -->
         <div id="combatBar" class="octo-panel rounded-xl p-1.5 flex items-center gap-2 flex-wrap justify-center">
           <button id="slotMainBtn" class="octo-btn active px-3 py-1.5 rounded-lg text-left cursor-pointer min-w-[168px]">
@@ -321,7 +331,7 @@
         <div class="octo-panel w-full max-w-5xl max-h-[92%] rounded-2xl p-4 flex flex-col gap-3 overflow-hidden">
           <div class="flex items-center justify-between border-b border-amber-400/30 pb-2">
             <div>
-              <h2 class="serif-jrpg text-base font-bold text-amber-200">🎒 旅人行囊 · 9槽装备与词条套装</h2>
+              <h2 class="serif-jrpg text-base font-bold text-amber-200">🎒 旅人行囊 · 8槽装备与词条套装</h2>
               <p class="text-xs text-slate-300">左键穿戴（3D 像素角色实时换装！） · 右键分解冗余装备换取魔晶碎片</p>
             </div>
             <button id="closeEquipBtn" class="octo-btn px-3 py-1 rounded-lg text-xs cursor-pointer">关闭 (I / Esc)</button>
@@ -406,8 +416,20 @@
         </div>
       </div>
     </div>
-  </div>
-
+  </main>
+  <script src="regions.js"></script>
+  <script src="expedition.js"></script>
+  <script src="exploration.js"></script>
+  <script src="encounter.js"></script>
+  <script src="combat.js"></script>
+  <script src="solaris.js"></script>
+  <script src="beasts.js"></script>
+  <script src="actors.js"></script>
+  <script src="movement.js"></script>
+  <script src="optics.js"></script>
+  <script src="machinery.js"></script>
+  <script src="studio.js"></script>
+  <script src="valley.js"></script>
   <script>
     // =========================================================================
     // 1. PROCEDURAL OCTOPATH-INSPIRED CELTIC HARP BGM + CRISP ACTION SFX
@@ -516,6 +538,10 @@
     // =========================================================================
     const canvas = document.getElementById('glCanvas');
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    if(!gl){
+      document.getElementById('titleOverlay').textContent='此设备无法启动 WebGL 2，请在支持硬件加速的桌面浏览器中打开。';
+      throw new Error('WebGL 2 unavailable');
+    }
     function compileShader(t, src) {
       const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('Shader:', gl.getShaderInfoLog(s));
@@ -557,7 +583,7 @@
       void main() {
         vec4 wp = uModel * vec4(aPos, 1.0);
         vWorldPos = wp.xyz;
-        vNorm = normalize(mat3(uModel) * aNorm);
+        vNorm = normalize(transpose(inverse(mat3(uModel))) * aNorm);
         vUv = aUv * uUvScale;
         vLightSpace = uLightVP * wp;
         gl_Position = uViewProj * wp;
@@ -573,7 +599,10 @@
       uniform sampler2D uShadowMap;
       uniform vec4 uTint;
       uniform float uEmissive;
+      uniform float uJewel;
+      ${Solaris.shader}
       uniform float uBlueprint;
+      uniform float uDay;
       uniform vec3 uCamPos;
       uniform vec3 uFogColor;
       uniform vec3 uLightPos[12];
@@ -587,7 +616,7 @@
         if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 0.0;
         float bias = max(0.004 * (1.0 - dot(N, L)), 0.0018);
         float sh = 0.0;
-        vec2 texel = vec2(1.0 / 1024.0);
+        vec2 texel = 1.55 / vec2(textureSize(uShadowMap,0));
         for (int x = -1; x <= 1; x++) {
           for (int y = -1; y <= 1; y++) {
             float pcf = texture(uShadowMap, proj.xy + vec2(x, y) * texel).r;
@@ -601,15 +630,20 @@
         vec4 tex = texture(uTex, vUv);
         if (tex.a < 0.08) discard;
         vec3 base = tex.rgb * uTint.rgb;
+        vec2 cell=floor(vWorldPos.xz*18.)/18.;
+        float pool=sin(cell.x*1.6+sin(cell.y*2.))+cos(cell.y*2.4-cell.x*.6)+sin(cell.x*4.+cell.y*3.)*.4;
+        float canopy=smoothstep(-.85,1.25,pool);
         vec3 N = normalize(vNorm);
 
         // Golden-hour Octopath directional sunlight + cool twilight shadows!
-        vec3 sunDir = normalize(vec3(0.56, 0.72, 0.40));
+        vec3 sunDir = normalize(vec3(-.75,.61,-.43));
         float ndl = max(dot(N, sunDir), 0.0);
         float sh = (uBlueprint > 0.5 || uEmissive > 0.4) ? 0.0 : calcShadow(vLightSpace, N, sunDir);
-        vec3 shadowTint = mix(vec3(0.16, 0.19, 0.34), vec3(0.32, 0.34, 0.48), N.y * 0.5 + 0.5);
-        vec3 sunLight = vec3(1.02, 0.84, 0.62) * ndl * (1.0 - sh * 0.68);
-        vec3 light = shadowTint + sunLight;
+        vec3 shadowTint = mix(vec3(.12,.19,.25), vec3(.24,.32,.42), N.y * 0.5 + 0.5);
+        vec3 sunLight = vec3(1.58, 1.14, .64) * ndl * (1.0 - sh * .93) * (.38+.62*canopy);
+        vec3 light = shadowTint * mix(vec3(.38,.56,.86),vec3(1.),uDay) + sunLight*(.06+.94*uDay);
+        vec3 viewDir=normalize(uCamPos-vWorldPos);
+        float glint=pow(max(0.,dot(N,normalize(viewDir+sunDir))),22.)*(1.-sh)*canopy;
 
         // 12 Real-Time Colored Point Lights (Town Lanterns, Forge, Crystals, Beams!)
         for (int i = 0; i < 12; i++) {
@@ -620,21 +654,31 @@
           if (d < r) {
             float att = 1.0 - (d / r);
             float diff = max(dot(N, normalize(L)), 0.28);
-            light += uLightCol[i] * (att * att) * diff * 1.45;
+            light += uLightCol[i] * (att * att) * diff * .94;
           }
         }
 
-        vec3 col = base * (light + vec3(uEmissive));
+        vec3 col = base * (light + vec3(uEmissive)) + vec3(1.,.74,.43)*glint*.19*uDay;
+        if (uEmissive>.45) col+=base*.36*pow(1.-abs(dot(N,viewDir)),2.);
+        if(uJewel>.5){
+          float facet=dot(N,normalize(vec3(.54,.31,.81)));
+          float reflected=pow(max(0.,dot(reflect(-viewDir,N),normalize(vec3(.45,.8,-.45)))),10.);
+          float vein=smoothstep(.92,1.,cos(8.*vUv.x-3.*vUv.y));
+          vec3 body=uTint.rgb*vec3(.82,.93,1.)*(.21+.49*uEmissive+.34*facet);
+          col=body+vec3(.85,.92,1.)*(reflected*.75+.08*vein+.03);
+        }
         if (uBlueprint > 0.5) {
           vec2 e = abs(fract(vUv) - 0.5);
           float border = smoothstep(0.42, 0.49, max(e.x, e.y));
           col = mix(col * 0.45 + vec3(0.05, 0.13, 0.26), vec3(0.45, 0.85, 1.0), border);
         } else {
           float camDist = length(vWorldPos - uCamPos);
-          float fog = smoothstep(22.0, 50.0, camDist);
+          float fog = smoothstep(15.5, 37.0, camDist);
           col = mix(col, uFogColor, fog * 0.66);
           // Warm Octopath filmic tone mapping
-          col = (col * (2.2 * col + 0.08)) / (col * (2.1 * col + 0.65) + 0.06);
+          col = (col * (2.35 * col + 0.08)) / (col * (2.25 * col + 0.72) + 0.10);
+          col += vec3(.028,.035,.065)*(1.-col);
+          if(uCast.w!=0. && N.y>.7)col=warning(col,vWorldPos);
         }
         outColor = vec4(col, tex.a * uTint.a);
       }
@@ -660,24 +704,38 @@
       in vec3 vWorldPos;
       in vec2 vUv;
       uniform float uTime;
+      uniform float uDay;
+      uniform vec3 uLightPos[12],uLightCol[12],uEye;
+      uniform int uLightCount;
       out vec4 outColor;
       void main() {
         // Quantize UVs for crisp HD-2D pixel-water aesthetic!
-        vec2 p = floor(vWorldPos.xz * 7.0) / 7.0;
+        vec2 p=vWorldPos.xz;
         float w1 = sin(p.x * 2.8 + uTime * 2.2 + cos(p.y * 2.1 - uTime * 1.4));
         float w2 = cos(p.y * 3.4 - uTime * 1.9 + sin(p.x * 1.7 + uTime * 1.1));
-        float wave = (w1 + w2) * 0.5;
-        vec3 deep = vec3(0.08, 0.24, 0.36);
-        vec3 shallow = vec3(0.16, 0.44, 0.56);
+        float wave = (w1 + w2) * 0.4 + .23*sin(p.y*26.+w1*3.+uTime*2.);
+        wave -= .35*(1.-smoothstep(.9,2.,abs(p.y-3.5)));
+        vec3 deep = vec3(.025,.105,.17);
+        vec3 shallow = vec3(.07,.40,.42);
         vec3 col = mix(deep, shallow, wave * 0.5 + 0.5);
         // Sparkling golden sun glints on wave crests!
-        float glint = smoothstep(0.68, 0.92, wave);
+        col*=.6+.4*uDay;
+        vec3 eye=normalize(uEye-vWorldPos);
+        vec3 normal=normalize(vec3(.06*w1,1.,wave*.25));
+        vec3 reflection=reflect(-eye,normal);
+        for(int i=0;i<12;i++){
+          if(i>=uLightCount)break;
+          vec3 L=uLightPos[i]-vWorldPos;
+          float spec=pow(max(dot(normalize(L),reflection),0.),14.);
+          col+=uLightCol[i]*spec*1.4/(1.+.22*dot(L,L));
+        }
+        float glint = smoothstep(.58,.97,wave)*uDay;
         col += vec3(1.0, 0.88, 0.58) * glint * 0.72;
         // Soft shoreline foam near edges
         float edge = max(abs(vUv.x - 0.5) * 2.0, 0.0);
         float foam = smoothstep(0.84, 0.98, edge + sin(p.y * 5.0 + uTime * 2.5) * 0.05);
-        col = mix(col, vec3(0.86, 0.96, 1.0), foam * 0.65);
-        outColor = vec4(col, 0.86);
+        col = mix(col, vec3(0.86, 0.96, 1.0), foam * 0.28);
+        outColor = vec4(col, 0.94);
       }
     `;
 
@@ -708,6 +766,7 @@
       uniform vec4 uTint;
       uniform float uFlash;
       uniform float uLit;
+      uniform float uDay;
       uniform vec3 uLightPos[12];
       uniform vec3 uLightCol[12];
       uniform float uLightRad[12];
@@ -718,30 +777,35 @@
         if (tex.a < 0.08) discard;
         vec3 col = tex.rgb * uTint.rgb;
         if (uLit > 0.5) {
-          vec3 light = vec3(0.86, 0.82, 0.80);
+          vec3 light = mix(vec3(.48,.63,.83),vec3(.89,.9,.92),uDay);
           for (int i = 0; i < 12; i++) {
             if (i >= uLightCount) break;
             float d = length(uLightPos[i] - vWorldPos);
             float r = uLightRad[i];
             if (d < r) {
               float att = 1.0 - (d / r);
-              light += uLightCol[i] * (att * att) * 0.95;
+              light += uLightCol[i] * (att * att) * 0.20;
             }
           }
-          col *= light;
+          col *= min(light,vec3(1.12,1.04,1.0));
+          vec2 du=1./vec2(textureSize(uTex,0));
+          float rim=1.-texture(uTex,vUv-du*vec2(1.2,1.6)).a;
+          col+=rim*mix(vec3(.22,.52,.8),vec3(1.,.71,.34),uDay)*(.52-.29*vUv.y);
         }
         col = mix(col, vec3(1.0, 0.98, 0.92), uFlash);
         outColor = vec4(col, tex.a * uTint.a);
       }
     `;
 
+    const actors=createActors(gl,createProgram);
+    const optics=createOptics(gl,canvas,createProgram);
     const shadowProg = createProgram(SHADOW_VS, SHADOW_FS);
     const meshProg = createProgram(MESH_VS, MESH_FS);
     const waterProg = createProgram(WATER_VS, WATER_FS);
     const spriteProg = createProgram(SPRITE_VS, SPRITE_FS);
 
     // Real-Time 1024x1024 Depth Shadow Map Framebuffer
-    const SHADOW_SIZE = 1024;
+    const SHADOW_SIZE = 2048;
     const shadowTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -847,25 +911,6 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
       return t;
     }
-    function drawOutlinedSprite(ctx, drawBodyFn) {
-      // Paint sprite to temp canvas, then add authentic dark-indigo 1px JRPG pixel outline!
-      const tmp = document.createElement('canvas'); tmp.width = ctx.canvas.width; tmp.height = ctx.canvas.height;
-      const tctx = tmp.getContext('2d'); tctx.imageSmoothingEnabled = false;
-      drawBodyFn(tctx);
-      const img = tctx.getImageData(0, 0, tmp.width, tmp.height);
-      const d = img.data, w = tmp.width, h = tmp.height;
-      ctx.fillStyle = '#151226';
-      for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          if (d[(y*w+x)*4+3] > 20) continue;
-          if (d[((y-1)*w+x)*4+3]>20 || d[((y+1)*w+x)*4+3]>20 || d[(y*w+x-1)*4+3]>20 || d[(y*w+x+1)*4+3]>20) {
-            ctx.fillRect(x, y, 1, 1);
-          }
-        }
-      }
-      ctx.drawImage(tmp, 0, 0);
-    }
-
     const TEX = {
       grass: makeTex(32, 32, (ctx) => {
         ctx.fillStyle = '#3b6b45'; ctx.fillRect(0, 0, 32, 32);
@@ -876,25 +921,22 @@
         }
         // Tiny warm sunlit meadow wildflowers
         ctx.fillStyle = '#fef08a'; ctx.fillRect(7, 8, 2, 2); ctx.fillStyle = '#fbcfe8'; ctx.fillRect(22, 16, 2, 2);
-        // Soil edge skirt
-        ctx.fillStyle = '#6e4e35'; ctx.fillRect(0, 25, 32, 7);
-        ctx.fillStyle = '#523824'; ctx.fillRect(0, 29, 32, 3);
-        for (let x=0;x<32;x+=4) { ctx.fillStyle='#4d8550'; ctx.fillRect(x, 25, 3, (x%8===0)?3:2); }
       }, true),
       dirt: makeTex(32, 32, (ctx) => {
         ctx.fillStyle = '#75533a'; ctx.fillRect(0, 0, 32, 32);
         for (let i=0;i<55;i++) { ctx.fillStyle = i%3===0?'#8d684a':'#5b3f2b'; ctx.fillRect((i*19+2)%29,(i*23+3)%29,3,2); }
       }, true),
-      cobble: makeTex(32, 32, (ctx) => {
-        ctx.fillStyle = '#47434b'; ctx.fillRect(0, 0, 32, 32);
-        const stones = [[1,1,13,9],[16,1,15,9],[0,12,8,9],[10,12,13,9],[25,12,7,9],[2,23,14,8],[18,23,13,8]];
-        stones.forEach(([x,y,w,h], idx) => {
-          ctx.fillStyle = idx%2===0 ? '#857d76' : '#736c68'; ctx.fillRect(x,y,w,h);
-          ctx.fillStyle = '#a39a91'; ctx.fillRect(x,y,w,2); ctx.fillRect(x,y,2,h-1);
-          ctx.fillStyle = '#5a5452'; ctx.fillRect(x,y+h-2,w,2);
-        });
-        ctx.fillStyle = '#4d7c0f'; ctx.fillRect(14, 10, 3, 2); ctx.fillRect(24, 21, 3, 2);
-      }, true),
+      cobble:makeTex(96,96,Atelier.paving,true),
+      banner:makeTex(48,88,Atelier.banner),
+      supplies:makeTex(64,56,Atelier.supplies),
+      dial:makeTex(160,160,Atelier.dial),
+      bloom:makeTex(32,32,c=>{
+        const {line,oval}=Atelier.pen(c);
+        line(15,29,15,10,'#739967',2);line(15,25,7,18,'#aada95',3);line(16,21,23,16,'#6cd4aa',3);
+        for(let i=0;i<6;i++)oval(16+Math.cos(i*1.047)*6,10+Math.sin(i*1.047)*6,4,4,i%2?'#ffffff':'#c4bacc');
+        oval(16,10,3,3,'#fff7c4');
+      }),
+      trees:Array.from({length:8},(_,i)=>makeTex(112,128,c=>Atelier.tree(c,4+i,i%3===1))),
       plaster: makeTex(32, 32, (ctx) => {
         // Authentic medieval JRPG half-timbered cottage wall!
         ctx.fillStyle = '#e5d6bd'; ctx.fillRect(0, 0, 32, 32);
@@ -964,6 +1006,16 @@
         ctx.fillStyle = '#f59e0b'; ctx.fillRect(2, 14, 28, 4); ctx.fillRect(2, 4, 28, 3); ctx.fillRect(2, 25, 28, 3);
         ctx.fillStyle = '#fef08a'; ctx.fillRect(13, 12, 6, 8);
       }, true),
+      ice:makeTex(64,64,c=>{
+        const {dot,line}=Atelier.pen(c);
+        dot(0,0,'#345588',64,64);
+        for(let i=0;i<4;i++){
+          const x=[32,62,32,1],y=[1,32,62,32],j=(i+1)%4;
+          line(x[i],y[i],x[j],y[j],'#98eeff');
+        }
+        for(const j of [1,62]){dot(1,j,'#adf4ff',62);dot(j,1,'#adf4ff',1,62)}
+        dot(30,30,'#ffffff',4,4);
+      }),
       gridTile: makeTex(16, 16, (ctx) => { ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fillRect(0,0,16,16); ctx.strokeStyle='rgba(255,255,255,0.75)'; ctx.strokeRect(0.5,0.5,15,15); }),
       // Swaying Wildflower Grass Tuft Sprite (Classic HD-2D ground richness!)
       flowerTuft: makeTex(16, 16, (ctx) => {
@@ -972,74 +1024,8 @@
         ctx.fillStyle = '#fde047'; ctx.fillRect(6, 4, 3, 2); ctx.fillStyle = '#f472b6'; ctx.fillRect(11, 7, 2, 2);
       }),
       // Outlined 32x48 Pixel Art NPCs!
-      npcAlbert: makeTex(32, 48, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        c.fillStyle = '#e2e8f0'; c.fillRect(10, 6, 12, 6); // silver hair
-        c.fillStyle = '#fed7aa'; c.fillRect(11, 10, 10, 7); // face
-        c.fillStyle = '#0f172a'; c.fillRect(14, 12, 2, 2); c.fillStyle = '#38bdf8'; c.fillRect(18, 12, 2, 2); // crystal monocle!
-        c.fillStyle = '#f8fafc'; c.fillRect(11, 16, 10, 5); c.fillRect(13, 21, 6, 3); // wise beard
-        c.fillStyle = '#78350f'; c.fillRect(9, 21, 14, 16); // leather smith apron
-        c.fillStyle = '#b45309'; c.fillRect(11, 22, 10, 12);
-        c.fillStyle = '#334155'; c.fillRect(10, 37, 5, 7); c.fillRect(17, 37, 5, 7);
-      })),
-      npcLia: makeTex(32, 48, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        c.fillStyle = '#fbbf24'; c.fillRect(10, 6, 12, 7); c.fillRect(9, 11, 3, 6); // golden hair
-        c.fillStyle = '#fde68a'; c.fillRect(12, 10, 9, 7);
-        c.fillStyle = '#1e3a8a'; c.fillRect(14, 12, 2, 2); c.fillRect(18, 12, 2, 2);
-        c.fillStyle = '#b91c1c'; c.fillRect(7, 18, 5, 19); // crimson knight cape
-        c.fillStyle = '#cbd5e1'; c.fillRect(10, 18, 12, 15); // silver plate armor
-        c.fillStyle = '#38bdf8'; c.fillRect(14, 21, 4, 5); // crest
-        c.fillStyle = '#475569'; c.fillRect(10, 33, 5, 11); c.fillRect(17, 33, 5, 11);
-        c.fillStyle = '#e2e8f0'; c.fillRect(24, 5, 2, 36); c.fillStyle = '#fbbf24'; c.fillRect(23, 5, 5, 6); // halberd!
-      })),
-      npcBarto: makeTex(32, 48, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        c.fillStyle = '#15803d'; c.fillRect(8, 5, 16, 6); c.fillRect(11, 2, 10, 4); // merchant beret
-        c.fillStyle = '#fed7aa'; c.fillRect(11, 10, 10, 7);
-        c.fillStyle = '#1e293b'; c.fillRect(13, 12, 2, 2); c.fillRect(17, 12, 2, 2);
-        c.fillStyle = '#92400e'; c.fillRect(4, 16, 7, 16); // huge merchant backpack!
-        c.fillStyle = '#fbbf24'; c.fillRect(5, 18, 5, 3);
-        c.fillStyle = '#166534'; c.fillRect(10, 18, 13, 17);
-        c.fillStyle = '#f59e0b'; c.fillRect(10, 26, 13, 2);
-        c.fillStyle = '#451a03'; c.fillRect(11, 35, 4, 9); c.fillRect(17, 35, 4, 9);
-      })),
-      // 2-Frame Dynamic Paper-Doll Hero Textures (Frame 0 Neutral, Frame 1 Stride!)
-      hero0: makeTex(32, 48, () => {}),
-      hero1: makeTex(32, 48, () => {}),
-      // Outlined 32x36 Monsters & 48x64 Boss!
-      slime: makeTex(32, 32, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        c.fillStyle = '#16a34a'; c.fillRect(6, 13, 20, 14); c.fillRect(9, 9, 14, 5);
-        c.fillStyle = '#4ade80'; c.fillRect(8, 11, 15, 11); c.fillStyle = '#dcfce7'; c.fillRect(10, 12, 5, 4);
-        c.fillStyle = '#052e16'; c.fillRect(11, 18, 3, 4); c.fillRect(19, 18, 3, 4);
-        c.fillStyle = '#ffffff'; c.fillRect(12, 18, 1, 2); c.fillRect(20, 18, 1, 2);
-      })),
-      stalker: makeTex(32, 40, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        c.fillStyle = '#312e81'; c.fillRect(9, 5, 14, 9); c.fillRect(8, 14, 16, 16);
-        c.fillStyle = '#581c87'; c.fillRect(10, 15, 12, 12);
-        c.fillStyle = '#f0abfc'; c.fillRect(12, 9, 3, 2); c.fillRect(18, 9, 3, 2);
-        c.fillStyle = '#1e1b4b'; c.fillRect(8, 30, 5, 7); c.fillRect(19, 30, 5, 7);
-        c.fillStyle = '#e879f9'; c.fillRect(2, 20, 7, 2); c.fillRect(23, 20, 7, 2);
-      })),
-      golem: makeTex(32, 40, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        c.fillStyle = '#475569'; c.fillRect(6, 5, 20, 20); c.fillStyle = '#64748b'; c.fillRect(8, 6, 16, 7);
-        c.fillStyle = '#334155'; c.fillRect(2, 10, 5, 17); c.fillRect(25, 10, 5, 17);
-        c.fillStyle = '#4d7c0f'; c.fillRect(7, 5, 8, 3);
-        c.fillStyle = '#f59e0b'; c.fillRect(11, 12, 10, 4); c.fillStyle = '#fef08a'; c.fillRect(14, 13, 4, 2);
-        c.fillStyle = '#1e293b'; c.fillRect(8, 25, 6, 12); c.fillRect(18, 25, 6, 12);
-      })),
-      boss: makeTex(48, 64, (ctx) => drawOutlinedSprite(ctx, (c) => {
-        // Twin floating prismatic crystal wings
-        c.fillStyle = '#38bdf8'; c.fillRect(2, 12, 7, 26); c.fillStyle = '#e0f2fe'; c.fillRect(4, 14, 3, 20);
-        c.fillStyle = '#f43f5e'; c.fillRect(39, 12, 7, 26); c.fillStyle = '#ffe4e6'; c.fillRect(41, 14, 3, 20);
-        // Solar Crown & Royal Obsidian Armor
-        c.fillStyle = '#f59e0b'; c.fillRect(15, 5, 18, 6); c.fillRect(17, 2, 3, 4); c.fillRect(22, 1, 4, 5); c.fillRect(28, 2, 3, 4);
-        c.fillStyle = '#1e1b4b'; c.fillRect(11, 11, 26, 30); c.fillStyle = '#312e81'; c.fillRect(14, 13, 20, 24);
-        c.fillStyle = '#d97706'; c.fillRect(8, 14, 6, 12); c.fillRect(34, 14, 6, 12);
-        c.fillStyle = '#fde047'; c.fillRect(9, 15, 4, 4); c.fillRect(35, 15, 4, 4);
-        // Blazing Solar Visor & Chest Prism Core
-        c.fillStyle = '#ffffff'; c.fillRect(16, 16, 16, 4); c.fillStyle = '#f59e0b'; c.fillRect(18, 17, 12, 2);
-        c.fillStyle = '#38bdf8'; c.fillRect(19, 25, 10, 10); c.fillStyle = '#ffffff'; c.fillRect(22, 28, 4, 4);
-        c.fillStyle = '#1e293b'; c.fillRect(13, 41, 8, 18); c.fillRect(27, 41, 8, 18);
-        c.fillStyle = '#fbbf24'; c.fillRect(14, 47, 6, 2); c.fillRect(28, 47, 6, 2);
-      })),
+      ...Object.fromEntries(['Albert','Barto','Lia'].map(name=>['npc'+name,makeTex(56,56,c=>Atelier.actor(c,name.toLowerCase()))])),
+
       godRay: makeTex(32, 64, (ctx) => {
         const g = ctx.createLinearGradient(0, 0, 0, 64);
         g.addColorStop(0, 'rgba(255,228,165,0.45)'); g.addColorStop(0.6, 'rgba(255,214,135,0.18)'); g.addColorStop(1, 'rgba(255,214,135,0)');
@@ -1055,9 +1041,16 @@
         ctx.strokeStyle='#ffffff'; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(16,16,11,-1.15,1.15); ctx.stroke();
         ctx.strokeStyle='rgba(255,255,255,0.45)'; ctx.lineWidth=8; ctx.beginPath(); ctx.arc(16,16,11,-0.95,0.95); ctx.stroke();
       }),
-      ring: makeTex(32, 32, (ctx) => {
-        ctx.strokeStyle='#ffffff'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(16,16,13,0,Math.PI*2); ctx.stroke();
-        ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(16,16,12,0,Math.PI*2); ctx.fill();
+      ring: makeTex(256,256,ctx=>{
+        ctx.beginPath();ctx.arc(128,128,104,0,Math.PI*2);
+        ctx.fillStyle='rgba(255,255,255,.19)';ctx.fill();
+        ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();
+        ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(128,128,98,0,Math.PI*2);ctx.stroke();
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          ctx.beginPath();ctx.moveTo(128+Math.cos(a)*90,128+Math.sin(a)*90);
+          ctx.lineTo(128+Math.cos(a)*105,128+Math.sin(a)*105);ctx.stroke();
+        }
       }),
     };
 
@@ -1150,58 +1143,14 @@
     let heroStats = {};
     function activeWeaponItem() { return equipped[activeWeaponSlot] || equipped.mainWeapon; }
 
-    function paintHeroFrame(tex, stride) {
-      const c = document.createElement('canvas'); c.width = 32; c.height = 48;
-      const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
-      const chestSet = equipped.chest ? equipped.chest.set : 'none';
-      const cloakCol = chestSet==='gale'?'#15803d':chestSet==='warden'?'#94a3b8':chestSet==='arcanist'?'#7e22ce':'#1d4ed8';
-      const cloakHi  = chestSet==='gale'?'#4ade80':chestSet==='warden'?'#cbd5e1':chestSet==='arcanist'?'#c084fc':'#60a5fa';
-      const trimCol  = equipped.helmet && equipped.helmet.rarity >= 3 ? '#fbbf24' : '#d97706';
-      const w = activeWeaponItem();
-      const coreCol  = (w && w.lightCore) ? CORE_INFO[w.lightCore].col : (w && w.rarity>=4 ? '#fbbf24' : '#e2e8f0');
-
-      drawOutlinedSprite(ctx, (g) => {
-        const yOff = stride ? -1 : 0;
-        // Flowing Hair & Traveler Hood
-        g.fillStyle = '#3b2416'; g.fillRect(10, 6+yOff, 12, 8);
-        g.fillStyle = cloakCol; g.fillRect(9, 4+yOff, 14, 5);
-        g.fillStyle = trimCol; g.fillRect(10, 8+yOff, 12, 1);
-        // Crisp JRPG Face
-        g.fillStyle = '#fde68a'; g.fillRect(12, 10+yOff, 9, 7);
-        g.fillStyle = '#0f172a'; g.fillRect(18, 12+yOff, 2, 2);
-        // Fluttering Crimson Scarf
-        g.fillStyle = '#dc2626'; g.fillRect(10, 17+yOff, 11, 3);
-        g.fillStyle = '#ef4444'; g.fillRect(stride?3:5, 18+yOff, 6, 3); g.fillRect(stride?1:3, 20+yOff, 4, 2);
-        // Layered Cloak & Tunic
-        g.fillStyle = cloakCol; g.fillRect(9, 20+yOff, 14, 14);
-        g.fillStyle = cloakHi;  g.fillRect(11, 21+yOff, 4, 12);
-        g.fillStyle = trimCol;  g.fillRect(9, 27+yOff, 14, 2);
-        // Animated Striding Boots!
-        const bootCol = heroStats.effects && heroStats.effects.has('double_jump') ? '#f59e0b' : '#334155';
-        g.fillStyle = bootCol;
-        if (stride) { g.fillRect(8, 34, 5, 9); g.fillRect(19, 33, 5, 8); }
-        else { g.fillRect(10, 34, 5, 10); g.fillRect(17, 34, 5, 10); }
-        // Held Weapon Silhouette with Element Core Glow!
-        if (!w || w.weaponKind==='katana') {
-          g.fillStyle = coreCol; g.fillRect(24, 9+yOff, 2, 18); g.fillRect(25, 7+yOff, 2, 4);
-          g.fillStyle = '#f59e0b'; g.fillRect(22, 26+yOff, 6, 2);
-        } else if (w.weaponKind==='greatsword') {
-          g.fillStyle = coreCol; g.fillRect(23, 5+yOff, 5, 22); g.fillStyle='#ffffff'; g.fillRect(24, 7+yOff, 2, 17);
-          g.fillStyle = '#d97706'; g.fillRect(21, 26+yOff, 9, 2);
-        } else if (w.weaponKind==='gun') {
-          g.fillStyle = '#475569'; g.fillRect(21, 23+yOff, 9, 4); g.fillStyle = coreCol; g.fillRect(25, 23+yOff, 5, 2);
-          g.fillStyle = '#78350f'; g.fillRect(21, 26+yOff, 3, 4);
-        } else {
-          g.fillStyle = '#78350f'; g.fillRect(24, 11+yOff, 2, 24);
-          g.fillStyle = coreCol; g.fillRect(22, 6+yOff, 6, 6); g.fillStyle='#fff'; g.fillRect(24, 8+yOff, 2, 2);
-        }
-      });
-
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
-      if (!stride) {
+    function paintHeroFrame() {
+      const c=document.createElement('canvas'), w=activeWeaponItem();
+      c.width=c.height=56;
+      Atelier.actor(c.getContext('2d'),'hero',0,equipped.chest?.set,w?.weaponKind,
+        CORE_INFO[w?.lightCore]?.col || (w?.rarity>=4?'#ffda76':'#8eedff'));
+      {
         const pv = document.getElementById('heroPreviewCanvas');
-        if (pv) { const p=pv.getContext('2d'); p.imageSmoothingEnabled=false; p.clearRect(0,0,64,80); p.drawImage(c,0,0,64,80); }
+        if (pv) { const p=pv.getContext('2d'); p.imageSmoothingEnabled=false; p.clearRect(0,0,64,80); p.drawImage(c,-8,0,80,80); }
       }
     }
 
@@ -1226,17 +1175,16 @@
       s.crit = Math.min(100, s.crit); s.cdr = Math.min(60, s.cdr);
       heroStats = s;
       player.maxHp = s.maxHp; player.hp = Math.min(player.hp, player.maxHp);
-      paintHeroFrame(TEX.hero0, false);
-      paintHeroFrame(TEX.hero1, true);
+      paintHeroFrame();
     }
 
     // =========================================================================
     // 7. 26 x 9 x 24 HAND-CRAFTED 3-REGION WORLD + LIGHT-COLOR ENGINE
     // =========================================================================
-    const VW = 26, VH = 9, VD = 24;
+    const VW = creative?48:26, VH = creative?16:9, VD = creative?48:24;
     const HALF_X = VW / 2, HALF_Z = VD / 2;
-    const BLK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, PLATFORM:5, GLASS:6, CRYSTAL:7, MIRROR:8, PRISM:9, BEACON:10, TORCH:11, OBSIDIAN:12, FORGE:13, COBBLE:14, PLASTER:15, ROOF:16 };
-    const BLK_NAMES = ['空气','草地','泥土','石砖','木梁','单向平台','透光玻璃','魔晶光源','45°镜','分光棱镜','色频信标','街灯火把','黑曜石','光铸锻造台','古镇石板','半木墙','瓦片屋顶'];
+    const BLK = { AIR:0, GRASS:1, DIRT:2, STONE:3, WOOD:4, PLATFORM:5, GLASS:6, CRYSTAL:7, MIRROR:8, PRISM:9, BEACON:10, TORCH:11, OBSIDIAN:12, FORGE:13, COBBLE:14, PLASTER:15, ROOF:16, MACHINE:17 };
+    const BLK_NAMES = ['空气','草地','泥土','石砖','木梁','单向平台','透光玻璃','魔晶光源','45°镜','分光棱镜','色频信标','街灯火把','黑曜石','光铸锻造台','古镇石板','半木墙','瓦片屋顶','自动器件'];
     const DIR_LIST = [{name:'北↑',dx:0,dz:-1},{name:'东→',dx:1,dz:0},{name:'南↓',dx:0,dz:1},{name:'西←',dx:-1,dz:0}];
     const SHAPE_NAMES = ['完整块','半砖','立柱'];
     const COLOR_META = {
@@ -1260,20 +1208,24 @@
     }
 
     const TOTAL = VW * VH * VD;
-    const vType = new Uint8Array(TOTAL), vMeta = new Uint8Array(TOTAL), vFiber = new Uint8Array(TOTAL);
+    const bridges=new Set();
+    const vType = new Uint8Array(TOTAL), vMeta = new Uint16Array(TOTAL), vFiber = new Uint8Array(TOTAL);
     const lightR = new Uint16Array(TOTAL), lightG = new Uint16Array(TOTAL), lightB = new Uint16Array(TOTAL);
     const fiberR = new Uint16Array(TOTAL), fiberG = new Uint16Array(TOTAL), fiberB = new Uint16Array(TOTAL);
+    let cottageIntact=false;
     let exposedList = [], beamSegments = [], beaconEval = new Map();
     let forgePos = { x: 8, y: 2, z: 16 }, forgeLightState = { r:0, g:0, b:0, total:0, status:0 };
 
     // Static scenic props (Trees, Swaying Flowers, Golden Chests, Named NPCs!)
-    const decorTrees = [[2,2,19],[2,2,12],[23,2,19],[23,2,13],[22,2,8],[3,2,8],[22,2,20],[18,2,21]];
-    const flowerPts = [];
-    for (let i=0;i<36;i++) {
-      const fx = (i<18 ? 16 + (i*7)%8 : 2 + (i*5)%9) - HALF_X + 0.5;
-      const fz = (10 + (i*11)%11) - HALF_Z + 0.5;
-      flowerPts.push([fx, 2.0, fz, i * 0.7]);
+    const decorTrees = [[2,2,19],[2,2,12],[23,2,19],[23,2,13],[22,2,8],[3,2,8],[18,2,21],[6,2,8],[16,2,9],[16,2,18],[5,2,22],[9,2,22],[20,2,7],[1,2,6],[21,2,3]];
+    const rand=Atelier.random(317);
+    // Distant forest belts leave gaps along the river.
+    const forest=[];
+    for(let i=0;i<176;i++){
+      const side=i%4, offset=14+rand()*12, along=rand()*48-24;
+      forest.push([side<2?(side?-offset:offset):along,side<2?along:(side===2?-offset:offset),4+rand()*7]);
     }
+    const flowerPts = Array.from({length:320},()=>[rand()*26-13,2,rand()*24-12,rand()*6.28]);
     const worldChests = [
       { id:1, x: 20.5 - HALF_X, y: 5.25, z: 14.5 - HALF_Z, opened: false, label: '高台秘境宝箱', rewardR: 3 },
       { id:2, x: 22.5 - HALF_X, y: 2.0,  z: 10.5 - HALF_Z, opened: false, label: '溪谷遗迹宝箱', rewardR: 4 },
@@ -1290,16 +1242,16 @@
       },
       {
         id: 'lia', name: '守备队长 · 莉亚', role: '晨曦石桥守望者', tex: TEX.npcLia,
-        x: 11.5 - HALF_X, y: 2.0, z: 13.8 - HALF_Z,
+        x: 11.5 - HALF_X, y: 2.0, z: 14.7 - HALF_Z,
         lines: [
           '跨过东边的翡翠溪谷石桥就有游荡魔物，北侧高阶圣殿里的【星棱守望者·索拉里斯】也苏醒了。',
-          '战斗切记盯紧敌人的【🛡 护盾值】与弱点图标！用对应武器或光铸元素核打碎护盾触发【⚡ BREAK 破防】，3.5秒内所有伤害直接翻倍！'
+          '战斗切记盯紧敌人的【🛡 护盾值】与弱点图标！用对应武器或光铸元素核打碎护盾触发【⚡ BREAK 破防】，3.6 秒内伤害倍率升至两倍！'
         ],
         actionLabel: '⚔ 领取守备补给 (+1 药水)', actionType: 'gift', gifted: false,
       },
       {
         id: 'barto', name: '行脚商 · 巴尔托', role: '棱镜奇货商', tex: TEX.npcBarto,
-        x: 10.3 - HALF_X, y: 2.0, z: 18.2 - HALF_Z,
+        x: 11.5 - HALF_X, y: 2.0, z: 19.6 - HALF_Z,
         lines: [
           '嘿嘿，看你风尘仆仆的！只要带上冒险攒下的魔晶碎片，我这里有救命药水、高阶武器，还有能让你飞檐走壁的稀有饰品！'
         ],
@@ -1311,12 +1263,16 @@
     function inBounds(x,y,z) { return x>=0&&x<VW&&y>=0&&y<VH&&z>=0&&z<VD; }
     function getV(x,y,z) { return inBounds(x,y,z)?vType[vIdx(x,y,z)]:BLK.AIR; }
     function getM(x,y,z) { return inBounds(x,y,z)?vMeta[vIdx(x,y,z)]:0; }
-    function setV(x,y,z,t,m=0) { if (!inBounds(x,y,z)) return; const i=vIdx(x,y,z); vType[i]=t; vMeta[i]=m; }
+    function setV(x,y,z,t,m=0) { if (!inBounds(x,y,z)) return; const i=vIdx(x,y,z); if(vType[i]===BLK.MACHINE)Works.forget(i); vType[i]=t; vMeta[i]=m; }
     function setFiber(x,y,z,on) { if (!inBounds(x,y,z)) return; vFiber[vIdx(x,y,z)]=on?1:0; }
     function isFullOpaque(t,m) { return (t===BLK.GRASS||t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN||t===BLK.COBBLE||t===BLK.PLASTER) && m===0; }
     function addLightCell(i, rgb) { lightR[i]=Math.min(255,lightR[i]+rgb.r); lightG[i]=Math.min(255,lightG[i]+rgb.g); lightB[i]=Math.min(255,lightB[i]+rgb.b); }
 
     function recomputeWorld() {
+      cottageIntact=!creative;
+      for(let x=3;x<=6&&cottageIntact;x++)for(let z=14;z<=18;z++){
+        if(getV(x,4,z)!==BLK.ROOF||getV(x,5,z)!==BLK.AIR)cottageIntact=false;
+      }
       exposedList = [];
       for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
         const i = vIdx(x,y,z), t = vType[i]; if (t===BLK.AIR) continue;
@@ -1329,6 +1285,7 @@
         if (exp) exposedList.push({x,y,z,i});
       }
 
+      Works.index(exposedList);
       lightR.fill(0); lightG.fill(0); lightB.fill(0);
       fiberR.fill(0); fiberG.fill(0); fiberB.fill(0);
       beamSegments = []; beaconEval.clear();
@@ -1352,8 +1309,9 @@
       for (let y=0;y<VH;y++) for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
         const i=vIdx(x,y,z);
         if (vType[i]===BLK.FORGE) forgePos={x,y,z};
-        if (vType[i]!==BLK.CRYSTAL) continue;
-        const meta=vMeta[i], cm=(meta>>2)||1, dir=meta&3;
+        const emitter=vType[i]===BLK.MACHINE&&Works.get(vMeta[i]).effect==='emit'&&Works.value(i)>0;
+        if (vType[i]!==BLK.CRYSTAL&&!emitter) continue;
+        const meta=vMeta[i], cm=emitter?Works.get(meta).color:(meta>>2)||1, dir=meta&3;
         for (let dz=-3;dz<=3;dz++) for (let dx=-3;dx<=3;dx++) {
           const dist=Math.abs(dx)+Math.abs(dz); if (dist===0||dist>3) continue;
           const nx=x+dx, nz=z+dz;
@@ -1397,15 +1355,26 @@
           break;
         }
       }
+      // Pure blue rays form one-way walkways, including paths turned by mirrors.
+      bridges.clear();
+      for(const seg of beamSegments){
+        if(seg.mask!==4)continue;
+        const dx=Math.sign(seg.x2-seg.x1),dz=Math.sign(seg.z2-seg.z1);
+        const len=Math.abs(seg.x2-seg.x1)+Math.abs(seg.z2-seg.z1);
+        for(let k=1;k<=len;k++){
+          const i=vIdx(seg.x1+dx*k,seg.y,seg.z1+dz*k);
+          if(!vType[i]&&lightB[i]>=20)bridges.add(i);
+        }
+      }
       for (const net of nets) {
         if (!net.r&&!net.g&&!net.b) continue;
         const rgb={r:net.r,g:net.g,b:net.b};
         for (const [cx,cy,cz,ci] of net.cells) {
           fiberR[ci]=net.r; fiberG[ci]=net.g; fiberB[ci]=net.b;
-          if (vType[ci]===BLK.BEACON||vType[ci]===BLK.FORGE) addLightCell(ci, rgb);
+          if (vType[ci]===BLK.BEACON||vType[ci]===BLK.FORGE||vType[ci]===BLK.AIR) addLightCell(ci, rgb);
           for (const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]) {
             const nx=cx+dx,ny=cy+dy,nz=cz+dz;
-            if (inBounds(nx,ny,nz)) { const ni=vIdx(nx,ny,nz); if (vType[ni]===BLK.BEACON||vType[ni]===BLK.FORGE) addLightCell(ni, rgb); }
+            if (inBounds(nx,ny,nz)) { const ni=vIdx(nx,ny,nz); if (vType[ni]===BLK.BEACON||vType[ni]===BLK.FORGE||(dy===1&&vType[ni]===BLK.AIR)) addLightCell(ni, rgb); }
           }
         }
       }
@@ -1422,7 +1391,7 @@
       if (fb) fb.textContent = forgeLightState.status===2 ? `⚡超频(${totF})` : (forgeLightState.status===1 ? `✓运转(${totF})` : '未供能');
     }
 
-    function buildOctopathWorld() {
+    function buildValley() {
       vType.fill(0); vMeta.fill(0); vFiber.fill(0);
       for (let z=0;z<VD;z++) for (let x=0;x<VW;x++) {
         setV(x, 0, z, BLK.DIRT);
@@ -1495,7 +1464,18 @@
 
       recomputeWorld();
     }
-    buildOctopathWorld();
+    if(creative){
+      worldNpcs.length=worldChests.length=forest.length=decorTrees.length=flowerPts.length=0;
+      for(let x=0;x<VW;x++)for(let z=0;z<VD;z++){
+        setV(x,0,z,BLK.DIRT);
+        setV(x,1,z,(x%8===0||z%8===0)?BLK.COBBLE:BLK.GRASS);
+      }
+      setV(16,2,28,BLK.FORGE);
+      // A new creative save starts with an editable example built from ordinary blocks.
+      const monument=Studio.examples().at(-1).bp;
+      for(const b of monument.blocks)setV(b.x+15,b.y+2,b.z+23,b.t,b.m);
+      recomputeWorld();
+    }else buildValley();
 
     // =========================================================================
     // 8. GAMEPLAY STATE, QUESTS, OCTOPATH BREAK ENEMIES & BOSS
@@ -1513,20 +1493,11 @@
       chestOrForge: { done: false },
       boss: { done: false },
     };
-    function renderQuests() {
-      document.getElementById('questList').innerHTML = [
-        quests.talkNpc.done ? `<li class="text-emerald-300 line-through">✓ 与镇民对话了解魔导光学</li>` : `<li>○ 靠近镇民按 [E] 对话/逛商店</li>`,
-        quests.breakEnemy.done ? `<li class="text-emerald-300 line-through">✓ 跨桥触发一次【BREAK 破防】</li>` : `<li>○ 跨过东侧石桥，击碎怪物护盾破防</li>`,
-        quests.chestOrForge.done ? `<li class="text-emerald-300 line-through">✓ 开启秘境宝箱或超频光铸神装</li>` : `<li>○ 登东侧平台开金箱，或按 [G] 打铁</li>`,
-        quests.boss.done ? `<li class="text-amber-300 font-bold">★ 已征服星棱守望者 · 索拉里斯!</li>` : `<li class="text-amber-200">👑 北上黑曜石圣殿讨伐星棱 Boss</li>`,
-      ].join('');
-    }
-    renderQuests();
-
-    const cam = { yaw: 0.0, targetYaw: 0.0, pitch: 0.60, dist: 14.0, orthoHalf: 10.5, x: -4.5, y: 2.2, z: 5.5, shake: 0, viewProj: mat4Identity(), invViewProj: mat4Identity(), eye:[0,10,14], right:[1,0,0], up:[0,1,0] };
+    const cam = { yaw: 0.18, targetYaw: 0.18, pitch: .675, dist: 15.7, orthoHalf: 10.5, x: -5.35, y: 2.2, z: 5.5, shake: 0, viewProj: mat4Identity(), invViewProj: mat4Identity(), eye:[0,10,14], right:[1,0,0], up:[0,1,0] };
     const player = {
-      x: -4.5, y: 2.0, z: 5.5, vx: 0, vy: 0, vz: 0, facingRight: true,
+      x: -3.6, y: 2.0, z: 5.55, vx: 0, vy: 0, vz: 0, facingRight: true,
       hp: 160, maxHp: 160, stamina: 100, maxStamina: 100,
+      gliding:false,wallCd:0,kick:0,jumpBuffer:0,hookCd:0,grapple:null,strikeYaw:.55,strikeTime:.18,
       comboStep: 0, comboReset: 0, attackCd: 0, attackAnim: 0, skillCd: 0,
       dashTimer: 0, dashDirX: 0, dashDirZ: -1, iFrames: 0, coyote: 0, grounded: true,
       airJumpsLeft: 0, plunge: false, dropThrough: 0, bufAtk: 0, bufDash: 0,
@@ -1538,18 +1509,8 @@
 
     let mouseNdc={x:0,y:0}, mouseDownLeft=false, rayPick={hit:null,place:null,sliceCell:null}, aimWorld={x:-4,y:2,z:5};
     let hitstop=0, slowMo=0, enemies=[], projectiles=[], particles=[], afterimages=[], slashes=[], runeZones=[], lootOrbs=[], flashLights=[], sunMotes=[];
-    for (let i=0;i<44;i++) sunMotes.push({ x:(Math.random()-0.5)*24, y:1.2+Math.random()*4.2, z:(Math.random()-0.5)*22, p:Math.random()*6.28, s:0.35+Math.random()*0.6 });
+    for (let i=0;i<165;i++) sunMotes.push({ x:(Math.random()-0.5)*24, y:1.2+Math.random()*4.2, z:(Math.random()-0.5)*22, p:Math.random()*6.28, s:0.35+Math.random()*0.6 });
 
-    function spawnWorldEnemies() {
-      enemies = [
-        // East Emerald Brook monsters with Octopath Shield Points & Weaknesses!
-        { id:1, x: 4.5, y: 2.0, z: 3.5, vx:0, vz:0, hp: 130, maxHp: 130, shield: 3, maxShield: 3, weak:['⚔','🔥'], brokenTimer:0, kind:'slime', name:'晶化史莱姆', r:0.55, timer:1.4, telegraph:0, hitFlash:0, slow:0, facingRight:false },
-        { id:2, x: 6.5, y: 2.0, z: 0.5, vx:0, vz:0, hp: 180, maxHp: 180, shield: 4, maxShield: 4, weak:['🔫','❄'], brokenTimer:0, kind:'stalker', name:'暗影巡游者', r:0.55, timer:1.1, telegraph:0, hitFlash:0, slow:0, facingRight:false },
-        { id:3, x: 5.0, y: 2.0, z: -2.2, vx:0, vz:0, hp: 270, maxHp: 270, shield: 5, maxShield: 5, weak:['⚔','✦','🔥'], brokenTimer:0, kind:'golem', name:'溪谷石傀儡', r:0.75, timer:1.6, telegraph:0, hitFlash:0, slow:0, facingRight:false },
-        // North Temple BOSS: Solaris!
-        { id:99, x: -0.5, y: 3.0, z: -8.2, vx:0, vz:0, hp: 1050, maxHp: 1050, shield: 8, maxShield: 8, weak:['⚔','🔫','🔥'], brokenTimer:0, kind:'boss', name:'星棱守望者 · 索拉里斯', r:1.15, timer:1.8, telegraph:0, atkType:0, phase2:false, hitFlash:0, slow:0, facingRight:true, aggro:false },
-      ];
-    }
     spawnWorldEnemies();
 
     function showAreaBanner(title, sub) {
@@ -1594,9 +1555,17 @@
     // =========================================================================
     // 9. VOXEL PHYSICS (With River Wading / Bridge + Auto-Cutaway)
     // =========================================================================
-    function cellTopHeight(gx, gy, gz, prevFootY, allowPlat) {
+    // Use the same ridge and eaves as the rendered cottage and individual gables.
+    function roofTop(gx,gy,gz,wx){
+      if(cottageIntact&&gy===4&&gx>=3&&gx<=6&&gz>=14&&gz<=18)
+        return 6-2.1*Math.min(1,Math.abs(wx+8)/2.325);
+      return gy+1.1-1.12*Math.min(1,Math.abs(wx-(gx-HALF_X+.5))/.54);
+    }
+    function cellTopHeight(gx, gy, gz, prevFootY, allowPlat, wx=gx-HALF_X+.5) {
       const t = getV(gx, gy, gz);
-      if (t===BLK.AIR || t===BLK.TORCH || t===BLK.ROOF) return -1;
+      if(allowPlat&&bridges.has(vIdx(gx,gy,gz))&&prevFootY>=gy-.015)return gy+.5;
+      if (t===BLK.ROOF)return roofTop(gx,gy,gz,wx);
+      if (t===BLK.AIR || t===BLK.TORCH || Works.open(gx,gy,gz)) return -1;
       if (t===BLK.PLATFORM) return (allowPlat && prevFootY >= gy + 0.06) ? gy + 0.25 : -1;
       const isSlab = (t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN) && getM(gx,gy,gz)===1;
       return gy + (isSlab ? 0.5 : 1.0);
@@ -1606,8 +1575,8 @@
       for (const [ox,oz] of [[0,0],[0.24,0],[-0.24,0],[0,0.24],[0,-0.24]]) {
         const gx=Math.floor(wx+ox+HALF_X), gz=Math.floor(wz+oz+HALF_Z);
         if (gx<0||gx>=VW||gz<0||gz>=VD) continue;
-        for (let gy=Math.min(VH-1, Math.floor(footY+0.54)); gy>=0; gy--) {
-          const top = cellTopHeight(gx, gy, gz, footY, allowPlat);
+        for (let gy=Math.min(VH-1, Math.floor(footY+0.58)); gy>=0; gy--) {
+          const top = cellTopHeight(gx, gy, gz, footY, allowPlat,wx);
           if (top>=0 && top<=footY+0.58) { if (top>best) best=top; break; }
         }
       }
@@ -1618,14 +1587,12 @@
         const gx=Math.floor(wx+ox+HALF_X), gz=Math.floor(wz+oz+HALF_Z);
         if (gx<0||gx>=VW||gz<0||gz>=VD) return true;
         // River channel without bridge (x=13..14, z>=8, y=1 empty) gently blocks wading unless jumping/bridging!
-        if ((gx===13||gx===14) && gz>=8 && getV(gx,1,gz)===BLK.AIR && wy < 1.9) return true;
-        for (const ho of [0.58, 1.2]) {
+        if (!creative&&(gx===13||gx===14) && gz>=8 && getV(gx,1,gz)===BLK.AIR && wy < 1.9) return true;
+        // A 1.5-unit body may stand exactly between a half-step and a ceiling.
+        if(cottageIntact&&gx>=3&&gx<=6&&gz>=14&&gz<=18&&wy+1.5>4&&wy+.58<roofTop(gx,4,gz,wx))return true;
+        for (const ho of [0.58, 1.4999]) {
           const gy = Math.floor(wy+ho); if (gy<0||gy>=VH) continue;
-          const t = getV(gx,gy,gz);
-          if (t!==BLK.AIR && t!==BLK.PLATFORM && t!==BLK.TORCH) {
-            const isSlab = (t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN) && getM(gx,gy,gz)===1;
-            if (gy + (isSlab ? 0.5 : 1.0) > wy + 0.58) return true;
-          }
+          if(cellTopHeight(gx,gy,gz,wy,false,wx)>wy+.58)return true;
         }
       }
       return false;
@@ -1649,7 +1616,7 @@
       const d=[f[0]-o[0],f[1]-o[1],f[2]-o[2]], l=Math.hypot(d[0],d[1],d[2])||1; d[0]/=l; d[1]/=l; d[2]/=l;
       if (Math.abs(d[1])>0.001) {
         const tAim=(player.y+0.4-o[1])/d[1];
-        if (tAim>0) { aimWorld.x=Math.max(-12.5,Math.min(12.5,o[0]+d[0]*tAim)); aimWorld.y=player.y; aimWorld.z=Math.max(-11.5,Math.min(11.5,o[2]+d[2]*tAim)); }
+        if (tAim>0) { aimWorld.x=Math.max(.5-HALF_X,Math.min(HALF_X-.5,o[0]+d[0]*tAim)); aimWorld.y=player.y; aimWorld.z=Math.max(.5-HALF_Z,Math.min(HALF_Z-.5,o[2]+d[2]*tAim)); }
       }
       if (isBlueprintMode) {
         rayPick.sliceCell=null;
@@ -1688,164 +1655,8 @@
     }
 
     // =========================================================================
-    // 10. REAL-TIME OCTOPATH SHIELD-BREAK ARPG COMBAT
-    // =========================================================================
-    function getAimDir() { const dx=aimWorld.x-player.x, dz=aimWorld.z-player.z, d=Math.hypot(dx,dz)||1; return {dx:dx/d,dz:dz/d}; }
-
-    function damageEnemy(en, scaleMult, kx, kz, heavy=false, forceBreakHit=0) {
-      if (en.hp <= 0) return;
-      const w = activeWeaponItem();
-      const kind = w ? w.weaponKind : 'katana';
-      const core = w ? w.lightCore : 0;
-
-      // Determine Octopath Weakness Match!
-      const atkTags = [kind==='katana'||kind==='greatsword'?'⚔':(kind==='gun'?'🔫':'✦')];
-      if (core && CORE_INFO[core].weak) atkTags.push(CORE_INFO[core].weak);
-      if (player.buffTimer > 0 && player.buffColor === 1) atkTags.push('🔥');
-      if (player.buffTimer > 0 && player.buffColor === 4) atkTags.push('❄');
-      const hitWeak = atkTags.some(t => en.weak.includes(t));
-
-      // Shave Shield Points if enemy is not already Broken!
-      let justBroke = false;
-      if (en.brokenTimer <= 0 && en.shield > 0) {
-        const shave = forceBreakHit || (hitWeak ? (kind==='greatsword' ? 2 : 1) : 0);
-        if (shave > 0) {
-          en.shield = Math.max(0, en.shield - shave);
-          if (en.shield === 0) {
-            justBroke = true;
-            en.brokenTimer = 3.6;
-            en.telegraph = 0; // Interrupts Boss / Enemy attack immediately!
-            hitstop = 0.12; slowMo = 0.25; cam.shake = 0.42;
-            SFX.breakShatter();
-            quests.breakEnemy.done = true; renderQuests();
-            spawnParticles(en.x, en.y+1.0, en.z, [0.4,0.92,1.0], 30, 7.2);
-            spawnBreakPopup('⚡ BREAK · 护盾破碎！', '#fde047');
-          } else {
-            SFX.shieldCrack();
-          }
-        }
-      }
-
-      const brokenMult = (en.brokenTimer > 0) ? 2.0 : (hitWeak ? 1.25 : 0.85);
-      const beaconMult = player.buffTimer > 0 ? (heroStats.effects.has('beacon_amp') ? 1.65 : 1.45) : 1.0;
-      const coreMult = core === 1 ? 1.2 : 1.0;
-      const critChance = heroStats.crit + (player.perfectCritTimer > 0 ? 50 : 0) + (en.brokenTimer > 0 ? 35 : 0);
-      const isCrit = Math.random()*100 < critChance;
-      const dmg = Math.max(5, Math.round(heroStats.atk * scaleMult * brokenMult * beaconMult * coreMult * (isCrit ? heroStats.critDmg/100 : 1.0)));
-
-      en.hp = Math.max(0, en.hp - dmg);
-      en.hitFlash = 0.15;
-      if (en.kind !== 'boss') { en.vx += kx; en.vz += kz; }
-      if (en.kind === 'boss') { en.aggro = true; bossMusicActive = true; }
-      if (core === 4) en.slow = 2.2;
-
-      let heal = 0;
-      if (heroStats.lifesteal > 0) heal += Math.round(dmg * heroStats.lifesteal / 100);
-      if (isCrit && heroStats.effects.has('crit_heal')) heal += 6;
-      if (core === 2) heal += 3;
-      if (heal > 0) { player.hp = Math.min(player.maxHp, player.hp + heal); if (heal>=4) spawnDmgNum(player.x, player.y+1.5, player.z, `+${heal}`, '#4ade80'); }
-
-      if (!justBroke) { hitstop = Math.max(hitstop, heavy?0.058:(isCrit?0.04:0.025)); cam.shake = Math.max(cam.shake, heavy?0.22:0.09); SFX.hit(isCrit); }
-      const col = (en.brokenTimer>0 || isCrit) ? '#fde047' : (hitWeak ? '#38bdf8' : '#ffffff');
-      spawnDmgNum(en.x+(Math.random()-0.5)*0.4, en.y+(en.kind==='boss'?2.8:1.6), en.z, hitWeak ? `${dmg} 弱点!` : `${dmg}`, col, isCrit || heavy || en.brokenTimer>0);
-      spawnParticles(en.x, en.y+0.8, en.z, hitWeak?[0.38,0.9,1]:[1,0.9,0.6], heavy?16:8, 4.8);
-      addFlashLight(en.x, en.y+1.0, en.z, hitWeak?[0.35,0.9,1]:[1,0.75,0.3], 4.5, 0.12);
-
-      if (en.hp <= 0) {
-        dropLootAt(en.x, en.y, en.z, en.kind==='boss');
-        spawnParticles(en.x, en.y+1.0, en.z, [1,0.85,0.3], en.kind==='boss'?48:24, 6.8);
-        if (en.kind === 'boss') {
-          bossMusicActive = false; SFX.chest(); quests.boss.done = true; renderQuests();
-          spawnBreakPopup('👑 星棱巨像讨伐完成！遗迹圣物降临！', '#fbbf24');
-        }
-      }
-    }
-
-    function hurtPlayer(rawDmg, attacker) {
-      if (player.iFrames > 0) return;
-      let dmg = Math.max(4, Math.round(rawDmg - heroStats.armor * 0.45));
-      if (heroStats.sets.warden >= 3) { dmg = Math.round(dmg * 0.75); if (attacker && attacker.hp>0) damageEnemy(attacker, 0.9, 0, 0, false, 1); }
-      player.hp = Math.max(0, player.hp - dmg); player.hitFlash = 0.2; player.iFrames = 0.55; cam.shake = Math.max(cam.shake, 0.2);
-      spawnDmgNum(player.x, player.y+1.5, player.z, `-${dmg}`, '#fb7185', true);
-      if (player.hp <= 0) {
-        player.hp = player.maxHp; player.x = -4.5; player.y = 2.0; player.z = 5.5; bossMusicActive = false;
-        spawnBreakPopup('✦ 晨曦圣殿重塑归来', '#38bdf8');
-      }
-    }
-
-    function triggerPrimaryAttack() {
-      const w = activeWeaponItem(), kind = w ? w.weaponKind : 'katana', core = w ? w.lightCore : 0;
-      const spdM = heroStats.atkSpd / 100, { dx, dz } = getAimDir();
-      player.facingRight = (dx*cam.right[0]+dz*cam.right[2]) >= 0;
-      if (!player.grounded && player.vy < 1.2 && (kind==='katana'||kind==='greatsword')) { player.vy=-15.5; player.plunge=true; player.attackCd=0.35; SFX.slash(true); return; }
-      const vfxCol = core ? maskToRgb(core) : (player.buffTimer>0 ? maskToRgb(player.buffColor) : [0.98,0.84,0.45]);
-
-      if (kind==='katana') {
-        player.comboStep=(player.comboStep%3)+1; player.comboReset=0.85; const fin=player.comboStep===3;
-        player.attackCd=(fin?0.31:0.18)/spdM; player.attackAnim=0.15; player.vx+=dx*(fin?8.2:4.2); player.vz+=dz*(fin?8.2:4.2); SFX.slash(fin);
-        slashes.push({x:player.x+dx*1.0,y:player.y+0.55,z:player.z+dz*1.0,angle:Math.atan2(dz,dx),size:fin?2.7:2.0,col:vfxCol,life:0.15,maxLife:0.15});
-        enemies.forEach(en=>{ if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<(fin?2.7:2.2)+en.r && Math.abs(en.y-player.y)<1.8) damageEnemy(en, fin?1.45:0.9, dx*4.5, dz*4.5, fin); });
-      } else if (kind==='greatsword') {
-        player.comboStep=(player.comboStep%2)+1; player.comboReset=1.0; const fin=player.comboStep===2;
-        player.attackCd=(fin?0.48:0.35)/spdM; player.attackAnim=0.22; player.vx+=dx*5; player.vz+=dz*5; SFX.slash(true);
-        slashes.push({x:player.x+dx*1.2,y:player.y+0.6,z:player.z+dz*1.2,angle:Math.atan2(dz,dx),size:fin?3.6:3.0,col:core?vfxCol:[1,0.75,0.25],life:0.2,maxLife:0.2});
-        enemies.forEach(en=>{ if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<3.1+en.r && Math.abs(en.y-player.y)<1.9) damageEnemy(en, fin?1.75:1.25, dx*7.5, dz*7.5, true); });
-      } else if (kind==='gun') {
-        player.attackCd=0.18/spdM; player.attackAnim=0.1; SFX.gun();
-        projectiles.push({fromPlayer:true,x:player.x+dx*0.5,y:player.y+0.65,z:player.z+dz*0.5,vx:dx*19.5,vz:dz*19.5,scale:0.84,col:vfxCol,homing:false,life:1.0,size:0.32});
-      } else {
-        player.attackCd=0.28/spdM; player.attackAnim=0.14; SFX.magic(); const ba=Math.atan2(dz,dx);
-        for (const off of [-0.22,0.22]) { const a=ba+off; projectiles.push({fromPlayer:true,x:player.x+Math.cos(a)*0.5,y:player.y+0.72,z:player.z+Math.sin(a)*0.5,vx:Math.cos(a)*12,vz:Math.sin(a)*12,scale:0.74,col:core?vfxCol:[0.85,0.42,1],homing:true,life:1.4,size:0.4}); }
-      }
-    }
-
-    function triggerWeaponSkill() {
-      if (player.skillCd > 0) return;
-      const w = activeWeaponItem(), kind = w ? w.weaponKind : 'katana', cdrM = 1 - heroStats.cdr/100, { dx, dz } = getAimDir();
-      if (heroStats.sets.arcanist >= 3) {
-        const ba=Math.atan2(dz,dx); for (const off of [-0.4,0.4]) { const a=ba+off; projectiles.push({fromPlayer:true,x:player.x,y:player.y+0.9,z:player.z,vx:Math.cos(a)*13,vz:Math.sin(a)*13,scale:0.85,col:[0.82,0.4,1],homing:true,life:1.5,size:0.38}); }
-      }
-      if (kind==='katana') {
-        player.skillCd=1.6*cdrM; player.iFrames=0.24; SFX.slash(true); const sx=player.x, sz=player.z;
-        for (let s=0;s<6;s++) { const nx=player.x+dx*0.72, nz=player.z+dz*0.72; if (!isBlockedHoriz(nx,player.y,nz)) { afterimages.push({x:player.x,y:player.y,z:player.z,life:0.32,col:[0.4,0.9,1],facingRight:player.facingRight,explode:heroStats.effects.has('dash_nova')}); player.x=nx; player.z=nz; } }
-        slashes.push({x:(sx+player.x)/2,y:player.y+0.6,z:(sz+player.z)/2,angle:Math.atan2(dz,dx),size:3.6,col:[1,0.88,0.32],life:0.22,maxLife:0.22});
-        enemies.forEach(en=>{ if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<2.8) damageEnemy(en, 2.0, dx*6, dz*6, true, 2); });
-      } else if (kind==='greatsword') {
-        player.skillCd=2.0*cdrM; cam.shake=0.35; SFX.boss();
-        spawnParticles(player.x+dx*1.4,player.y+0.4,player.z+dz*1.4,[1,0.65,0.2],28,7.2);
-        slashes.push({x:player.x+dx*1.4,y:player.y+0.3,z:player.z+dz*1.4,angle:0,size:4.6,col:[1,0.65,0.2],life:0.24,maxLife:0.24});
-        enemies.forEach(en=>{ if (en.hp>0 && Math.hypot(en.x-(player.x+dx*1.4),en.z-(player.z+dz*1.4))<3.6) damageEnemy(en, 2.35, dx*9, dz*9, true, 3); });
-      } else if (kind==='gun') {
-        player.skillCd=1.5*cdrM; player.vx=-dx*11; player.vz=-dz*11; player.vy=3.2; SFX.gun(); const ba=Math.atan2(dz,dx);
-        for (let i=-2;i<=2;i++) { const a=ba+i*0.14; projectiles.push({fromPlayer:true,x:player.x,y:player.y+0.65,z:player.z,vx:Math.cos(a)*18,vz:Math.sin(a)*18,scale:0.85,col:[0.35,0.92,1],homing:false,life:0.85,size:0.36}); }
-      } else {
-        player.skillCd=2.0*cdrM; SFX.magic();
-        runeZones.push({x:aimWorld.x,y:getSupportHeight(aimWorld.x,aimWorld.z,player.y+4,true)+0.06,z:aimWorld.z,radius:2.8,timer:0.35,maxTimer:0.35,col:[0.85,0.42,1]});
-      }
-    }
-
-    function triggerDash(mx, mz) {
-      const cost = heroStats.sets.gale>=2 ? 18 : 24;
-      if (player.stamina < cost || player.dashTimer > 0) return;
-      player.stamina -= cost; const l = Math.hypot(mx, mz);
-      if (l>0.1) { player.dashDirX=mx/l; player.dashDirZ=mz/l; } else { const a=getAimDir(); player.dashDirX=a.dx; player.dashDirZ=a.dz; }
-      player.dashTimer=0.16; player.iFrames=0.24; player.attackCd=Math.min(player.attackCd,0.04); SFX.jump(true);
-
-      let perf = false;
-      for (const en of enemies) if (en.hp>0 && en.telegraph>0 && en.telegraph<0.34 && Math.hypot(en.x-player.x,en.z-player.z)<4.4) { perf=true; break; }
-      for (const pr of projectiles) if (!pr.fromPlayer && Math.hypot(pr.x-player.x,pr.z-player.z)<2.4) { perf=true; break; }
-      if (perf) {
-        slowMo=0.25; player.stamina=player.maxStamina; player.skillCd=0;
-        if (heroStats.sets.gale>=3) player.perfectCritTimer=4.0;
-        SFX.dodge(); spawnParticles(player.x,player.y+0.7,player.z,[1,0.9,0.3],22,6);
-        spawnBreakPopup('✦ 极限闪避 · 反击就绪!', '#fde047');
-      }
-    }
-
-    // =========================================================================
     // 11. NPC DIALOGUE, MERCHANT SHOP & INTERACTION SYSTEM (E Key!)
     // =========================================================================
-    let activeInteractTarget = null;
     let dlgTimer = null;
 
     function openDialogue(npc) {
@@ -1857,13 +1668,8 @@
       // Draw crisp portrait onto dialogue canvas
       const pc = document.getElementById('npcPortraitCanvas'), pctx = pc.getContext('2d');
       pctx.imageSmoothingEnabled = false; pctx.clearRect(0,0,64,64);
-      // Paint clean portrait color icon matching NPC
-      pctx.fillStyle = '#0f172a'; pctx.fillRect(0,0,64,64);
-      pctx.fillStyle = npc.id==='albert'?'#b45309':(npc.id==='lia'?'#1d4ed8':'#15803d'); pctx.fillRect(10,34,44,30);
-      pctx.fillStyle = '#fde68a'; pctx.fillRect(18,12,28,24);
-      pctx.fillStyle = npc.id==='albert'?'#f8fafc':(npc.id==='lia'?'#fbbf24':'#15803d'); pctx.fillRect(14,6,36,10);
-      if (npc.id==='albert') { pctx.fillStyle='#f8fafc'; pctx.fillRect(18,28,28,12); pctx.fillStyle='#38bdf8'; pctx.fillRect(34,18,8,6); }
-      else { pctx.fillStyle='#0f172a'; pctx.fillRect(24,20,4,5); pctx.fillRect(36,20,4,5); }
+      pctx.save(); pctx.scale(2,2); pctx.translate(-11,0);
+      Atelier.actor(pctx,npc.id); pctx.restore();
 
       const fullText = npc.lines.join('\n');
       const txtEl = document.getElementById('dlgText');
@@ -1922,26 +1728,12 @@
       });
     }
 
-    function triggerWorldInteract() {
-      if (!activeInteractTarget) return;
-      if (activeInteractTarget.type === 'npc') openDialogue(activeInteractTarget.ref);
-      else if (activeInteractTarget.type === 'forge') toggleModal('forgeModal');
-      else if (activeInteractTarget.type === 'chest') {
-        const ch = activeInteractTarget.ref;
-        if (ch.opened) return;
-        ch.opened = true; SFX.chest();
-        quests.chestOrForge.done = true; renderQuests();
-        const item = generateItem(ch.rewardR >= 4 ? 'weapon' : 'armor', ch.rewardR);
-        inventory.unshift(item); manaShards += 30;
-        spawnParticles(ch.x, ch.y+0.6, ch.z, [1,0.85,0.25], 28, 6.2);
-        spawnBreakPopup(`✦ 开启宝箱：获得 [${RARITIES[item.rarity].name}] ${item.name}!`, RARITIES[item.rarity].color);
-      }
-    }
-
     // =========================================================================
     // 12. MAIN UPDATE LOOP
     // =========================================================================
     function isModalOpen() {
+      if(!document.getElementById('studio').classList.contains('hidden'))return true;
+      if(!document.getElementById('journal').classList.contains('hidden'))return true;
       return !document.getElementById('titleOverlay').classList.contains('hidden') ||
              !document.getElementById('equipModal').classList.contains('hidden') ||
              !document.getElementById('forgeModal').classList.contains('hidden') ||
@@ -1951,6 +1743,9 @@
 
     function update(rawDt) {
       if (isModalOpen()) return;
+      Combat.sync();
+      Works.step(rawDt);
+      valley.step(rawDt);
       if (hitstop > 0) { hitstop -= rawDt; cam.shake = Math.max(0, cam.shake - rawDt*1.4); return; }
       const dt = Math.min(0.05, rawDt * (slowMo > 0 ? 0.35 : 1.0));
       if (slowMo > 0) slowMo -= rawDt;
@@ -1965,7 +1760,7 @@
         const pan = 12 * rawDt;
         if (keys['KeyW']||keys['ArrowUp']) cam.z-=pan; if (keys['KeyS']||keys['ArrowDown']) cam.z+=pan;
         if (keys['KeyA']||keys['ArrowLeft']) cam.x-=pan; if (keys['KeyD']||keys['ArrowRight']) cam.x+=pan;
-        cam.x=Math.max(-11,Math.min(11,cam.x)); cam.z=Math.max(-11,Math.min(11,cam.z));
+        cam.x=Math.max(1-HALF_X,Math.min(HALF_X-1,cam.x)); cam.z=Math.max(1-HALF_Z,Math.min(HALF_Z-1,cam.z));
       } else {
         const fwdX=-Math.sin(cam.yaw), fwdZ=-Math.cos(cam.yaw), rightX=Math.cos(cam.yaw), rightZ=-Math.sin(cam.yaw);
         let inF=0, inR=0;
@@ -1981,35 +1776,30 @@
         player.dropThrough=Math.max(0,player.dropThrough-dt);
         player.comboReset=Math.max(0,player.comboReset-dt); if (player.comboReset<=0) player.comboStep=0;
         player.bufAtk=Math.max(0,player.bufAtk-dt); player.bufDash=Math.max(0,player.bufDash-dt);
-        if (player.dashTimer<=0) player.stamina=Math.min(player.maxStamina, player.stamina+38*dt);
+        if (player.dashTimer<=0&&player.grounded) player.stamina=Math.min(player.maxStamina, player.stamina+38*dt);
 
         if (player.bufDash>0 && player.dashTimer<=0) { player.bufDash=0; triggerDash(mx,mz); }
-        if (!isBuildMode && !isBlueprintMode && mouseDownLeft && player.attackCd<=0) player.bufAtk=0.12;
-        if (!isBuildMode && !isBlueprintMode && player.bufAtk>0 && player.attackCd<=0 && player.dashTimer<=0) { player.bufAtk=0; triggerPrimaryAttack(); }
+        if (Regions.fighting() && mouseDownLeft && player.attackCd<=0) player.bufAtk=0.12;
+        if (Regions.fighting() && player.bufAtk>0 && player.attackCd<=0 && player.dashTimer<=0) { player.bufAtk=0; triggerPrimaryAttack(); }
 
         const spd = 6.3 * (heroStats.moveSpd/100) * (player.buffTimer>0?1.15:1) * (player.swapHasteTimer>0?1.15:1);
-        if (player.dashTimer>0) {
-          player.dashTimer-=dt; player.vx=player.dashDirX*16; player.vz=player.dashDirZ*16;
-          if (Math.random()<0.65) afterimages.push({x:player.x,y:player.y,z:player.z,life:0.26,col:player.buffTimer>0?maskToRgb(player.buffColor):[0.35,0.88,1],facingRight:player.facingRight,explode:heroStats.effects.has('dash_nova')});
-        } else {
-          player.vx += (mx*spd - player.vx)*Math.min(1, 25*dt);
-          player.vz += (mz*spd - player.vz)*Math.min(1, 25*dt);
-        }
-        const nx=player.x+player.vx*dt, nz=player.z+player.vz*dt;
-        if (!isBlockedHoriz(nx,player.y,player.z)) player.x=nx; else player.vx=0;
-        if (!isBlockedHoriz(player.x,player.y,nz)) player.z=nz; else player.vz=0;
-
-        const prevY=player.y; player.vy-=26.5*dt; player.y+=player.vy*dt;
+        Traversal.update(dt,mx,mz,spd);
+        Combat.sync();
+        actors.advance(dt);
+        const prevY=player.y; Traversal.vertical(dt);
         const supY=getSupportHeight(player.x,player.z,prevY, player.dropThrough<=0 && player.vy<=0);
-        if (player.y <= supY) {
-          if (player.plunge) {
+        const onSlope=player.grounded&&player.vy<=0&&prevY-supY<.22&&
+          getV(Math.floor(player.x+HALF_X),Math.floor(supY-.001),Math.floor(player.z+HALF_Z))===BLK.ROOF;
+        if (player.y <= supY || onSlope) {
+          if (player.plunge&&Regions.fighting()) {
             player.plunge=false; cam.shake=0.34; SFX.boss();
             spawnParticles(player.x,supY+0.2,player.z,[0.45,0.9,1],24,6.8);
             slashes.push({x:player.x,y:supY+0.25,z:player.z,angle:0,size:4.5,col:[0.45,0.9,1],life:0.22,maxLife:0.22});
             enemies.forEach(en=>{ if (en.hp>0 && Math.hypot(en.x-player.x,en.z-player.z)<3.5) damageEnemy(en, 1.9, 0, 0, true, 2); });
           }
           player.y=supY; player.vy=0; player.grounded=true; player.coyote=0.11;
-          player.airJumpsLeft = heroStats.effects.has('double_jump') ? 1 : 0;
+          player.airJumpsLeft = heroStats.effects.has('double_jump')||creative ? 1 : 0;
+          if(player.jumpBuffer>0){player.jumpBuffer=0;Traversal.jump()}
         } else { player.grounded=false; player.coyote=Math.max(0,player.coyote-dt); }
 
         // Roof cutaway detection
@@ -2018,37 +1808,8 @@
         for (let ry=gy+2;ry<VH;ry++) { const rt=getV(gx,ry,gz); if (rt!==BLK.AIR&&rt!==BLK.TORCH&&rt!==BLK.PLATFORM&&rt!==BLK.GLASS) { roofed=true; break; } }
         player.inRoofedSpace = roofed;
 
-        // Region Entry Classic Banner Detection!
-        const curRegion = player.z < -4.5 ? '星棱古圣殿' : (player.x > 1.8 ? '翡翠溪谷' : '晨曦棱镜镇');
-        if (curRegion !== player.lastRegion) {
-          player.lastRegion = curRegion;
-          document.getElementById('zoneLabel').textContent = curRegion;
-          const subs = { '晨曦棱镜镇':'DAWNPRISM VILLAGE · 旅人的起点', '翡翠溪谷':'EMERALD BROOK · 魔物与秘境宝箱', '星棱古圣殿':'SANCTUM OF SOLARIS · 古代守望者' };
-          showAreaBanner(`— ${curRegion} —`, subs[curRegion]);
-        }
-
-        // Proximity Interaction Detection (NPCs, Chests, Forge!)
-        activeInteractTarget = null;
-        for (const npc of worldNpcs) {
-          if (Math.hypot(player.x-npc.x, player.z-npc.z)<2.1 && Math.abs(player.y-npc.y)<1.5) {
-            activeInteractTarget = { type:'npc', ref:npc, hint:`💬 按 [E] 与 ${npc.name} 对话` }; break;
-          }
-        }
-        if (!activeInteractTarget) {
-          for (const ch of worldChests) {
-            if (!ch.opened && Math.hypot(player.x-ch.x, player.z-ch.z)<1.9 && Math.abs(player.y-ch.y)<1.4) {
-              activeInteractTarget = { type:'chest', ref:ch, hint:`🎁 按 [E] 开启 ${ch.label}` }; break;
-            }
-          }
-        }
-        if (!activeInteractTarget) {
-          const fx=forgePos.x-HALF_X+0.5, fz=forgePos.z-HALF_Z+0.5;
-          if (Math.hypot(player.x-fx, player.z-fz)<2.1) activeInteractTarget = { type:'forge', hint:'🔨 按 [E] 或 [G] 打开光铸锻造台' };
-        }
-        const ib = document.getElementById('interactBanner');
-        if (activeInteractTarget) { ib.classList.remove('hidden'); ib.textContent = activeInteractTarget.hint; }
-        else ib.classList.add('hidden');
-
+        Regions.visit();
+        Exploration.probe();
         // Color Beacon Synergy Buff
         for (const ev of beaconEval.values()) {
           if (ev.status===0) continue;
@@ -2060,116 +1821,23 @@
           }
         }
 
-        // Collect Loot Orbs
-        for (let i=lootOrbs.length-1;i>=0;i--) {
-          const lo=lootOrbs[i]; lo.vy-=18*dt; lo.y+=lo.vy*dt;
-          const ly=getSupportHeight(lo.x,lo.z,lo.y+0.2,false)+0.35; if (lo.y<ly) { lo.y=ly; lo.vy=0; }
-          if (Math.hypot(player.x-lo.x, player.z-lo.z)<1.35) {
-            SFX.loot();
-            if (lo.kind==='shards') { manaShards+=lo.amount; spawnDmgNum(player.x,player.y+1.5,player.z,`+${lo.amount} 魔晶`,'#38bdf8'); }
-            else { inventory.unshift(lo.item); spawnBreakPopup(`✨ 拾取 [${RARITIES[lo.item.rarity].name}] ${lo.item.name}`, RARITIES[lo.item.rarity].color); }
-            lootOrbs.splice(i,1);
-          }
-        }
-
-        // Enemies & Boss AI (Respects BREAK Stun!)
-        if (!isBuildMode && !isBlueprintMode) {
-          let bossRef = null;
-          enemies.forEach(en => {
-            if (en.hp <= 0) return;
-            if (en.kind === 'boss') bossRef = en;
-            en.hitFlash=Math.max(0,en.hitFlash-dt); en.slow=Math.max(0,en.slow-dt);
-            en.vx*=Math.pow(0.06,dt); en.vz*=Math.pow(0.06,dt);
-            if (en.kind!=='boss') {
-              const ex=en.x+en.vx*dt, ez=en.z+en.vz*dt;
-              if (!isBlockedHoriz(ex,en.y,en.z)) en.x=ex; if (!isBlockedHoriz(en.x,en.y,ez)) en.z=ez;
-              en.y = getSupportHeight(en.x,en.z,en.y+0.5,false);
-            }
-            // Broken stun recovery!
-            if (en.brokenTimer > 0) {
-              en.brokenTimer -= dt;
-              if (en.brokenTimer <= 0) { en.shield = en.maxShield; } // Shield regenerates after Break ends!
-              return;
-            }
-            const dx=player.x-en.x, dz=player.z-en.z, dist=Math.hypot(dx,dz)||1;
-            en.facingRight = (dx*rightX + dz*rightZ) >= 0;
-
-            if (en.kind==='boss') {
-              if (dist < 8.2) { en.aggro = true; bossMusicActive = true; }
-              if (!en.aggro) return;
-              if (!en.phase2 && en.hp < en.maxHp*0.5) { en.phase2=true; SFX.boss(); cam.shake=0.42; spawnBreakPopup('👑 索拉里斯进入二阶段：全谱超载！', '#f43f5e'); }
-              if (en.telegraph > 0) {
-                en.telegraph -= dt;
-                if (en.telegraph <= 0) {
-                  if (en.atkType === 0) {
-                    cam.shake=0.36; SFX.boss(); spawnParticles(en.x,en.y+0.4,en.z,[1,0.55,0.2],34,7.5);
-                    if (dist<4.2 && Math.abs(player.y-en.y)<1.8) hurtPlayer(28, en);
-                  } else {
-                    SFX.magic(); const ba=Math.atan2(dz,dx), bolts=en.phase2?8:5;
-                    for (let k=0;k<bolts;k++) { const a=en.phase2?(ba+k*(6.283/bolts)):(ba+(k-2)*0.22); projectiles.push({fromPlayer:false,x:en.x,y:en.y+1.2,z:en.z,vx:Math.cos(a)*8.8,vz:Math.sin(a)*8.8,dmg:16,col:[[1,0.3,0.3],[0.3,0.95,0.45],[0.3,0.75,1]][k%3],life:2.2,size:0.46}); }
-                  }
-                  en.timer = en.phase2 ? 1.45 : 2.0;
-                }
-                return;
-              }
-              en.timer -= dt;
-              if (dist>3.2 && dist<11) { const ms=(en.phase2?2.4:1.7)*(en.slow>0?0.6:1); en.x=Math.max(-6.5,Math.min(5.5,en.x+(dx/dist)*ms*dt)); en.z=Math.max(-10.2,Math.min(-6.2,en.z+(dz/dist)*ms*dt)); }
-              if (en.timer<=0) { en.atkType=dist<3.8?0:1; en.telegraph=en.atkType===0?0.72:0.45; }
-              return;
-            }
-            if (en.telegraph > 0) {
-              en.telegraph -= dt;
-              if (en.telegraph <= 0) {
-                if (en.kind==='golem'||en.kind==='slime') {
-                  spawnParticles(en.x,en.y+0.3,en.z,[1,0.4,0.2],14,4.8);
-                  if (dist<(en.kind==='golem'?2.9:2.0) && Math.abs(player.y-en.y)<1.4) hurtPlayer(en.kind==='golem'?20:12, en);
-                  en.timer = 1.9;
-                } else {
-                  projectiles.push({fromPlayer:false,x:en.x,y:en.y+0.7,z:en.z,vx:(dx/dist)*8.6,vz:(dz/dist)*8.6,dmg:13,col:[0.9,0.3,0.95],life:1.6,size:0.4});
-                  en.timer = 1.8;
-                }
-              }
-              return;
-            }
-            en.timer -= dt;
-            if (dist>(en.kind==='stalker'?4.5:1.8) && dist<8.5) {
-              const ms=(en.kind==='golem'?1.4:2.3)*(en.slow>0?0.6:1);
-              const nx2=en.x+(dx/dist)*ms*dt, nz2=en.z+(dz/dist)*ms*dt;
-              if (!isBlockedHoriz(nx2,en.y,nz2)) { en.x=nx2; en.z=nz2; }
-            }
-            if (en.timer<=0 && dist<(en.kind==='stalker'?8.0:2.8)) en.telegraph = en.kind==='golem'?0.65:0.45;
-          });
-
-          const bw = document.getElementById('bossBarWrap');
-          if (bossRef && bossRef.aggro && bossRef.hp > 0) {
-            bw.classList.remove('hidden');
-            document.getElementById('bossHpFill').style.width = `${(bossRef.hp/bossRef.maxHp)*100}%`;
-            document.getElementById('bossPhaseTag').textContent = bossRef.brokenTimer>0 ? '⚡ BREAK 破防虚弱!' : (bossRef.phase2 ? '· 二阶段超载' : '');
-            document.getElementById('bossShieldBadge').textContent = bossRef.brokenTimer>0 ? '💥 BREAK' : `🛡 ${bossRef.shield}`;
-          } else bw.classList.add('hidden');
-        }
-
-        cam.x += (player.x - cam.x)*Math.min(1, rawDt*7.5);
-        cam.y += (player.y - cam.y)*Math.min(1, rawDt*6.5);
-        cam.z += (player.z - cam.z)*Math.min(1, rawDt*7.5);
+        Exploration.collect(dt);
+        Combat.step(dt);
+        // Keep the cast and the player's escape route in frame.
+        const boss=enemies.find(e=>e.kind==='boss'&&e.hp>0&&e.aggro);
+        const focus=Regions.fighting()&&boss?Math.min(.41,2.4/(Math.hypot(boss.x-player.x,boss.z-player.z)||1)):0;
+        const leadX=focus?(boss.x-player.x)*focus:mx*.86;
+        const leadZ=focus?(boss.z-player.z)*focus:mz*.86;
+        cam.x += (player.x + leadX - cam.x)*(1-Math.exp(-9*rawDt));
+        const rise=focus?Math.max(0,boss.y+.8-player.y)*focus*1.8:0;
+        cam.y += (player.y + rise - cam.y)*Math.min(1, rawDt*6.5);
+        cam.z += (player.z + leadZ - cam.z)*(1-Math.exp(-9*rawDt));
       }
 
       cam.shake = Math.max(0, cam.shake - rawDt*1.6);
-      for (let i=projectiles.length-1;i>=0;i--) {
-        const p=projectiles[i]; p.life-=dt;
-        if (p.fromPlayer && p.homing) { const tg=enemies.find(e=>e.hp>0&&Math.hypot(e.x-p.x,e.z-p.z)<11); if (tg) { const dx=tg.x-p.x,dz=tg.z-p.z,d=Math.hypot(dx,dz)||1; p.vx+=(dx/d)*28*dt; p.vz+=(dz/d)*28*dt; } }
-        p.x+=p.vx*dt; p.z+=p.vz*dt; let hit=false;
-        if (p.fromPlayer) { for (const en of enemies) if (en.hp>0&&Math.hypot(en.x-p.x,en.z-p.z)<en.r+0.5) { damageEnemy(en, p.scale, 0, 0); hit=true; break; } }
-        else if (Math.hypot(player.x-p.x,player.z-p.z)<0.65 && Math.abs(player.y-p.y+0.5)<1.3) { hurtPlayer(p.dmg, null); hit=true; }
-        if (hit||p.life<=0) projectiles.splice(i,1);
-      }
-      for (let i=runeZones.length-1;i>=0;i--) {
-        const rz=runeZones[i]; rz.timer-=dt;
-        if (rz.timer<=0) { cam.shake=0.3; SFX.boss(); spawnParticles(rz.x,rz.y+0.5,rz.z,rz.col,26,6.8); enemies.forEach(en=>{ if(en.hp>0&&Math.hypot(en.x-rz.x,en.z-rz.z)<rz.radius+en.r) damageEnemy(en,2.2,0,0,true,2); }); runeZones.splice(i,1); }
-      }
       for (let i=afterimages.length-1;i>=0;i--) {
-        const af=afterimages[i]; af.life-=dt;
-        if (af.life<=0) { if (af.explode) { spawnParticles(af.x,af.y+0.6,af.z,[0.85,0.4,1],10,4.5); enemies.forEach(en=>{ if(en.hp>0&&Math.hypot(en.x-af.x,en.z-af.z)<2.3) damageEnemy(en,0.75,0,0,false,1); }); } afterimages.splice(i,1); }
+        const af=afterimages[i]; if(af.explode&&Regions.editing())continue; af.life-=dt;
+        if (af.life<=0) { if (af.explode&&Regions.fighting()&&Regions.at(af)===Regions.arena()) { spawnParticles(af.x,af.y+0.6,af.z,[0.85,0.4,1],10,4.5); enemies.forEach(en=>{ if(en.hp>0&&Math.hypot(en.x-af.x,en.z-af.z)<2.3) damageEnemy(en,0.75,0,0,false,1); }); } afterimages.splice(i,1); }
       }
       for (let i=particles.length-1;i>=0;i--) { const pt=particles[i]; pt.life-=dt; pt.vy-=12*dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.z+=pt.vz*dt; if (pt.life<=0) particles.splice(i,1); }
       for (let i=slashes.length-1;i>=0;i--) { slashes[i].life-=dt; if (slashes[i].life<=0) slashes.splice(i,1); }
@@ -2181,14 +1849,16 @@
     // =========================================================================
     const uSh = { lvp:gl.getUniformLocation(shadowProg,'uLightVP'), m:gl.getUniformLocation(shadowProg,'uModel') };
     const uM = {
+      cast:gl.getUniformLocation(meshProg,'uCast'),pattern:gl.getUniformLocation(meshProg,'uPattern'),charge:gl.getUniformLocation(meshProg,'uCharge'),
       vp:gl.getUniformLocation(meshProg,'uViewProj'), lvp:gl.getUniformLocation(meshProg,'uLightVP'), m:gl.getUniformLocation(meshProg,'uModel'),
       uvs:gl.getUniformLocation(meshProg,'uUvScale'), tex:gl.getUniformLocation(meshProg,'uTex'), sm:gl.getUniformLocation(meshProg,'uShadowMap'),
-      tint:gl.getUniformLocation(meshProg,'uTint'), em:gl.getUniformLocation(meshProg,'uEmissive'), bp:gl.getUniformLocation(meshProg,'uBlueprint'),
-      cam:gl.getUniformLocation(meshProg,'uCamPos'), fog:gl.getUniformLocation(meshProg,'uFogColor'),
+      tint:gl.getUniformLocation(meshProg,'uTint'), jewel:gl.getUniformLocation(meshProg,'uJewel'),em:gl.getUniformLocation(meshProg,'uEmissive'), bp:gl.getUniformLocation(meshProg,'uBlueprint'),
+      day:gl.getUniformLocation(meshProg,'uDay'),cam:gl.getUniformLocation(meshProg,'uCamPos'), fog:gl.getUniformLocation(meshProg,'uFogColor'),
       lp:gl.getUniformLocation(meshProg,'uLightPos'), lc:gl.getUniformLocation(meshProg,'uLightCol'), lr:gl.getUniformLocation(meshProg,'uLightRad'), ln:gl.getUniformLocation(meshProg,'uLightCount'),
     };
-    const uW = { vp:gl.getUniformLocation(waterProg,'uViewProj'), m:gl.getUniformLocation(waterProg,'uModel'), t:gl.getUniformLocation(waterProg,'uTime') };
-    const uS = {
+    const uW = { day:gl.getUniformLocation(waterProg,'uDay'),eye:gl.getUniformLocation(waterProg,'uEye'),
+      lp:gl.getUniformLocation(waterProg,'uLightPos'),lc:gl.getUniformLocation(waterProg,'uLightCol'),ln:gl.getUniformLocation(waterProg,'uLightCount'), vp:gl.getUniformLocation(waterProg,'uViewProj'), m:gl.getUniformLocation(waterProg,'uModel'), t:gl.getUniformLocation(waterProg,'uTime') };
+    const uS = { day:gl.getUniformLocation(spriteProg,'uDay'),
       vp:gl.getUniformLocation(spriteProg,'uViewProj'), pos:gl.getUniformLocation(spriteProg,'uPos'), sz:gl.getUniformLocation(spriteProg,'uSize'),
       r:gl.getUniformLocation(spriteProg,'uRight'), u:gl.getUniformLocation(spriteProg,'uUp'), fx:gl.getUniformLocation(spriteProg,'uFlipX'),
       tex:gl.getUniformLocation(spriteProg,'uTex'), tint:gl.getUniformLocation(spriteProg,'uTint'), fl:gl.getUniformLocation(spriteProg,'uFlash'), lit:gl.getUniformLocation(spriteProg,'uLit'),
@@ -2204,11 +1874,14 @@
 
     function render(timeSec) {
       const w = canvas.width, h = canvas.height, aspect = w / h;
+      const cottage=cottageIntact&&!isBlueprintMode&&!isOrtho;
+      const hideRoof=cottage && (player.inRoofedSpace || isBlockCutaway(5,4,16));
 
       // Directional Golden-Hour Sun Light Matrix for Real-Time Shadows!
-      const lightVP = mat4Mul(mat4Ortho(-18, 18, -18, 18, 2, 52), mat4LookAt([14, 19, 10], [0, 2, 0], [0, 1, 0]));
+      const lightVP = mat4Mul(mat4Ortho(-18, 18, -18, 18, 2, 52), mat4LookAt([cam.x-17, 16, cam.z-10], [cam.x, 2, cam.z], [0, 1, 0]));
 
-      // === PASS 0: 1024x1024 REAL-TIME SHADOW MAP ===
+      if(!isBlueprintMode&&!isOrtho)actors.pose();
+      // Sun depth pass
       if (!isBlueprintMode) {
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
@@ -2225,8 +1898,9 @@
         }
         for (const {x,y,z,i} of exposedList) {
           const t=vType[i], m=vMeta[i];
-          if (t===BLK.GLASS||t===BLK.TORCH) continue;
+          if (t===BLK.GLASS||t===BLK.TORCH||y<2||Works.open(x,y,z)) continue;
           const wx=x-HALF_X+0.5, wz=z-HALF_Z+0.5;
+          if (t===BLK.ROOF && cottage) { if(x===3&&z===14) castGeo(GEO.roof,-8,4.95,4.5,4.65,2.1,5.65); continue; }
           if (t===BLK.ROOF) castGeo(GEO.roof, wx, y+0.55, wz, 1.06, 1.1, 1.06);
           else if (t===BLK.PLATFORM) castGeo(GEO.cube, wx, y+0.125, wz, 1, 0.25, 1);
           else if (t===BLK.CRYSTAL) castGeo(GEO.spire, wx, y+0.6, wz, 0.55, 1.1, 0.55);
@@ -2234,16 +1908,22 @@
           else { const sy=(m===1&&(t===BLK.DIRT||t===BLK.STONE||t===BLK.WOOD||t===BLK.OBSIDIAN))?0.5:1.0; castGeo(GEO.cube, wx, y+sy*0.5, wz, 1, sy, 1); }
         }
         for (const [tx,ty,tz] of decorTrees) {
+          if(getV(tx,ty-1,tz)!==BLK.GRASS||getV(tx,ty,tz))continue;
           const wx=tx-HALF_X+0.5, wz=tz-HALF_Z+0.5;
           castGeo(GEO.col, wx, ty+0.7, wz, 0.48, 1.4, 0.48);
-          castGeo(GEO.cube, wx, ty+1.9, wz, 2.0, 1.2, 2.0, 0.3);
+          castGeo(GEO.col, wx, ty+2.9, wz, 3.2, 1.7, 3.2, 0.3);
         }
+        if(!isOrtho)actors.cast(lightVP);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
 
       // === MAIN SCREEN PASS ===
+      const cinematic=!isBlueprintMode&&!isOrtho;
+      const boss=enemies.find(e=>e.kind==='boss'&&Regions.target(e));
+      Solaris.hud(boss);
+      optics.begin(cinematic);
       gl.viewport(0, 0, w, h);
-      gl.clearColor(isBlueprintMode?0.032:0.088, isBlueprintMode?0.068:0.084, isBlueprintMode?0.145:0.152, 1.0);
+      gl.clearColor(isBlueprintMode?0.032:0.45, isBlueprintMode?0.068:0.54, isBlueprintMode?0.145:0.59, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -2269,20 +1949,36 @@
       // Gather 12 Colored Dynamic Point Lights
       const lPos=new Float32Array(36), lCol=new Float32Array(36), lRad=new Float32Array(12); let lc=0;
       function pushL(x,y,z,col,rad) { if (lc>=12) return; lPos[lc*3]=x; lPos[lc*3+1]=y; lPos[lc*3+2]=z; lCol[lc*3]=col[0]; lCol[lc*3+1]=col[1]; lCol[lc*3+2]=col[2]; lRad[lc]=rad; lc++; }
-      for (const {x,y,z,i} of exposedList) {
-        const t=vType[i], wx=x-HALF_X+0.5, wz=z-HALF_Z+0.5;
-        if (t===BLK.TORCH) { const f=0.9+Math.sin(timeSec*10+x+z)*0.1; pushL(wx,y+0.95,wz,[1.0*f,0.62*f,0.22*f],7.6); }
-        else if (t===BLK.CRYSTAL) pushL(wx,y+0.75,wz,maskToRgb(vMeta[i]>>2),6.6);
-        else if (t===BLK.FORGE) pushL(wx,y+1.1,wz,[1.0,0.55,0.18], forgeLightState.status===2?8.5:5.5);
-        else if (t===BLK.BEACON) { const ev=beaconEval.get(i); if (ev&&ev.status>0) pushL(wx,y+1.2,wz,maskToRgb(ev.filter||7),ev.status===2?7.8:5.0); }
+      if(boss?.telegraph>0&&Regions.fighting()){
+        const intensity=Solaris.progress(boss);
+        pushL(boss.x,boss.y+1.3,boss.z,[.95,.28,.08],2.2+intensity*2);
       }
-      for (const fl of flashLights) { const k=fl.life/fl.maxLife; pushL(fl.x,fl.y,fl.z,[fl.col[0]*k,fl.col[1]*k,fl.col[2]*k],fl.rad); }
-
+      for (const fl of flashLights.slice(-3)) pushL(fl.x,fl.y,fl.z,fl.col,fl.rad*fl.life/fl.maxLife);
+      for(const b of Works.cells.filter(b=>Works.value(b.i)&&Works.get(vMeta[b.i]).effect==='lamp')
+        .sort((a,b)=>Math.hypot(a.x-HALF_X-cam.x,a.z-HALF_Z-cam.z)-Math.hypot(b.x-HALF_X-cam.x,b.z-HALF_Z-cam.z)).slice(0,6))
+        pushL(b.x-HALF_X+.5,b.y+.95,b.z-HALF_Z+.5,maskToRgb(Works.get(vMeta[b.i]).color),4);
+      // Bounce the nearest active light paths off their surroundings.
+      const bounce=beamSegments.map(seg=>{
+        const x=Math.max(Math.min(seg.x1,seg.x2),Math.min(Math.max(seg.x1,seg.x2),player.x+HALF_X-.5))-HALF_X+.5;
+        const z=Math.max(Math.min(seg.z1,seg.z2),Math.min(Math.max(seg.z1,seg.z2),player.z+HALF_Z-.5))-HALF_Z+.5;
+        return {x,z,seg,dist:Math.hypot(x-player.x,z-player.z)};
+      }).sort((a,b)=>a.dist-b.dist);
+      for(const {x,z,seg} of bounce.slice(0,2))pushL(x,seg.y+.48,z,maskToRgb(seg.mask).map(c=>c*.65),2.3);
+      const nearby=exposedList.filter(b=>[BLK.TORCH,BLK.CRYSTAL,BLK.FORGE,BLK.BEACON].includes(vType[b.i]));
+      const range=b=>(b.x-HALF_X+.5-cam.x)**2+(b.z-HALF_Z+.5-cam.z)**2;
+      for (const {x,y,z,i} of nearby.sort((a,b)=>range(a)-range(b))) {
+        const t=vType[i], wx=x-HALF_X+0.5, wz=z-HALF_Z+0.5;
+        if (t===BLK.TORCH) { const f=0.9+Math.sin(timeSec*10+x+z)*0.1; pushL(wx,y+0.95,wz,[1.0*f,0.53*f,0.16*f],4.1); }
+        else if (t===BLK.CRYSTAL) pushL(wx,y+0.75,wz,maskToRgb(vMeta[i]>>2),3.8);
+        else if (t===BLK.FORGE) pushL(wx,y+1.1,wz,[1.0,0.55,0.18], forgeLightState.status===2?4.7:3.5);
+        else if (t===BLK.BEACON) { const ev=beaconEval.get(i); if (ev&&ev.status>0) pushL(wx,y+1.2,wz,maskToRgb(ev.filter||7),ev.status===2?4.5:3.5); }
+      }
       // === PASS 1: 3D HAND-CRAFTED COMPOUND MODELS WITH PCF SHADOWS ===
       gl.useProgram(meshProg);
+      Solaris.project(gl,uM,cinematic&&!isBuildMode?boss:null);
       gl.uniformMatrix4fv(uM.vp, false, cam.viewProj);
       gl.uniformMatrix4fv(uM.lvp, false, lightVP);
-      gl.uniform3fv(uM.cam, eye); gl.uniform3f(uM.fog, 0.088, 0.084, 0.152);
+      gl.uniform1f(uM.day,isBlueprintMode?1:valley.day()); gl.uniform3fv(uM.cam, eye); gl.uniform3f(uM.fog,.13,.245,.32);
       gl.uniform3fv(uM.lp, lPos); gl.uniform3fv(uM.lc, lCol); gl.uniform1fv(uM.lr, lRad); gl.uniform1i(uM.ln, lc);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(uM.sm, 1);
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(uM.tex, 0);
@@ -2291,26 +1987,36 @@
         gl.bindVertexArray(geo.vao);
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.uniformMatrix4fv(uM.m, false, mat4TRSY(x,y,z,sx,sy,sz,rotY));
-        gl.uniform4fv(uM.tint, tint); gl.uniform1f(uM.em, em); gl.uniform1f(uM.bp, bpF); gl.uniform2f(uM.uvs, 1, 1);
+        gl.uniform1f(uM.jewel,geo===GEO.spire&&tex===TEX.crystal?1:0); gl.uniform4fv(uM.tint, tint); gl.uniform1f(uM.em, em); gl.uniform1f(uM.bp, bpF); gl.uniform2f(uM.uvs, tex===TEX.shingles?Math.max(1,sz):tex===TEX.cobble ? .5 : tex===TEX.grass ? sx : 1, tex===TEX.shingles?Math.max(1,sy):tex===TEX.cobble ? .5 : tex===TEX.grass ? sz : 1);
         gl.drawArrays(gl.TRIANGLES, 0, geo.count);
       }
 
       const glassQ=[], torchPts=[];
       for (const {x,y,z,i} of exposedList) {
         if (isBlockCutaway(x,y,z)) continue;
+        if(!isBlueprintMode && y===0 && isFullOpaque(getV(x,1,z),getM(x,1,z)) &&
+          x>0&&x<VW-1&&z>0&&z<VD-1)continue;
         const t=vType[i], m=vMeta[i], wx=x-HALF_X+0.5, wz=z-HALF_Z+0.5;
+        // Frustum test with a conservative 1.4 world-unit margin.
+        const clip=transformVec4(cam.viewProj,[wx,y+.5,wz,1]);
+        if(Math.abs(clip[0])>clip[3]+1.4*proj[0]||Math.abs(clip[1])>clip[3]+1.4*proj[5])continue;
         let al=1.0, bpF=0.0;
         if (isBlueprintMode) {
           if (y < bpSliceY) { al=0.24; bpF=1.0; }
           else if (bpTab===1 && t!==BLK.CRYSTAL && t!==BLK.BEACON && t!==BLK.FORGE) { al=0.34; bpF=1.0; }
         }
+        if(t===BLK.MACHINE){Works.draw(drawGeo,wx,y,wz,i,m,al);continue}
         if (t===BLK.GLASS) { glassQ.push([wx,y+0.5,wz,al]); continue; }
+        if (t===BLK.ROOF && cottage) continue;
         if (t===BLK.ROOF) { drawGeo(GEO.roof, wx, y+0.54, wz, 1.08, 1.12, 1.08, TEX.shingles, [1,1,1,al], 0, bpF); continue; }
         if (t===BLK.PLATFORM) { drawGeo(GEO.cube, wx, y+0.125, wz, 1.0, 0.25, 1.0, TEX.platform, [1,1,1,al], 0, bpF); continue; }
         if (t===BLK.TORCH) {
           drawGeo(GEO.col, wx, y+0.36, wz, 0.22, 0.72, 0.22, TEX.wood, [1,0.92,0.84,al], 0, bpF);
           drawGeo(GEO.cube, wx, y+0.74, wz, 0.34, 0.14, 0.34, TEX.iron, [0.85,0.88,0.95,al], 0, bpF, 0.78);
-          drawGeo(GEO.spire, wx, y+0.92, wz, 0.22, 0.28, 0.22, TEX.crystal, [1.0,0.72,0.22,al], 1.15, 0, timeSec*2);
+          drawGeo(GEO.col,wx,y+.96,wz,.26,.38,.26,TEX.crystal,[1,.62,.18,al],1.65);
+          drawGeo(GEO.spire,wx,y+1.22,wz,.46,.25,.46,TEX.iron,[.76,.81,.88,1],0,0,.6);
+          drawGeo(GEO.col,wx,y+1.127,wz,.38,.04,.38,TEX.crystal,[1,.62,.23,1],.42);
+          for(const sign of [-1,1])drawGeo(GEO.col,wx+sign*.115,y+.95,wz+.064,.026,.39,.026,TEX.iron,[1,.75,.35,1]);
           torchPts.push([wx, y+0.96, wz]); continue;
         }
         if (t===BLK.CRYSTAL) {
@@ -2319,7 +2025,9 @@
           drawGeo(GEO.spire, wx, y+0.68+bob, wz, 0.44, 0.92, 0.44, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.92, 0, timeSec*0.8);
           drawGeo(GEO.spire, wx-0.2, y+0.46, wz+0.15, 0.24, 0.52, 0.24, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.78, 0, 0.6);
           drawGeo(GEO.spire, wx+0.18, y+0.44, wz-0.14, 0.22, 0.46, 0.22, TEX.crystal, [rgb[0],rgb[1],rgb[2],1], 0.78, 0, -0.5);
-          drawGeo(GEO.cube, wx+d.dx*0.38, y+0.55, wz+d.dz*0.38, 0.2, 0.2, 0.2, TEX.crystal, [1,1,1,1], 1.15); continue;
+          drawGeo(GEO.col,wx,y+.245,wz,.82,.044,.82,TEX.crystal,[1,.71,.28,1],.42);
+          drawGeo(GEO.spire,wx+d.dx*.38,y+.53,wz+d.dz*.38,.11,.25,.11,TEX.crystal,[1,.81,.45,1],1.08);
+          continue;
         }
         if (t===BLK.MIRROR) {
           const ang = (m===0) ? Math.PI/4 : -Math.PI/4;
@@ -2357,23 +2065,44 @@
         drawGeo(GEO.cube, ch.x, ch.y+0.34, ch.z, 0.78, 0.62, 0.58, TEX.chest, ch.opened?[0.5,0.45,0.4,1]:[1.08,1.02,0.9,1], ch.opened?0:0.22);
       }
 
-      // Lush Layered Octopath HD-2D Trees!
-      if (!isBlueprintMode) {
-        for (const [tx,ty,tz] of decorTrees) {
-          const wx=tx-HALF_X+0.5, wz=tz-HALF_Z+0.5;
-          drawGeo(GEO.col, wx, ty+0.7, wz, 0.52, 1.4, 0.52, TEX.wood, [0.92,0.86,0.8,1]);
-          drawGeo(GEO.cube, wx, ty+1.75, wz, 2.05, 0.88, 2.05, TEX.leaves, [0.95,1.0,0.9,1], 0, 0, 0.25);
-          drawGeo(GEO.cube, wx, ty+2.45, wz, 1.45, 0.78, 1.45, TEX.leaves, [1.05,1.08,0.96,1], 0, 0, 0.78);
-          drawGeo(GEO.cube, wx, ty+3.02, wz, 0.82, 0.56, 0.82, TEX.leaves, [1.12,1.16,1.0,1], 0, 0, 0.42);
+      if(!creative && !isBlueprintMode && !isOrtho){
+        if(!isBuildMode && [13,14].every(x=>[14,15,16].every(z=>getV(x,2,z)===BLK.STONE))){
+          for(const z of [2.06,4.94]){
+            for(const x of [.08,.55,1,1.45,1.92]){
+              drawGeo(GEO.col,x,2.72,z,.11,.47,.11,TEX.wood,[1,.9,.89,1]);
+              drawGeo(GEO.col,x,2.95,z,.14,.08,.14,TEX.crystal,[.98,.72,.35,1]);
+            }
+            drawGeo(GEO.cube,1,2.91,z,2.3,.095,.115,TEX.wood,[1,.92,.84,1]);
+            drawGeo(GEO.cube,1,2.52,z,2.3,.12,.17,TEX.wood,[.77,.66,.6,1]);
+          }
+        }
+        drawGeo(GEO.cube,0,-.35,0,78,.45,78,TEX.grass,[.38,.57,.64,1]);
+        if(cottage&&!hideRoof){
+          drawGeo(GEO.roof,-8,4.95,4.5,4.65,2.1,5.65,TEX.shingles,[1,.94,.86,1]);
+          for(const x of [-10.32,-5.68,-8]) drawGeo(GEO.cube,x,x===-8?6.02:3.93,4.5,.16,.18,5.85,TEX.wood,[.73,.6,.52,1]);
+          for(const y of [5.4,6.31,6.5]) drawGeo(GEO.cube,-8.85,y,3,y===5.4?.56:.74,y===5.4?2:.16,y===5.4?.56:.74,TEX.stone,[1,.88,.75,1]);
+          for(const [x,z] of [[-6,3],[-8.5,7]]){
+            const east=x===-6;
+            if(getV(east?6:4,2,east?15:18)!==BLK.GLASS)continue;
+            for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
+              drawGeo(GEO.cube,x+(east?.03:i*.245),2.87+j*.325,z+(east?i*.245:.03),east?.08:.20,.28,east?.20:.08,TEX.crystal,[1,.59,.19,1],.95);
+          }
+        }
+        for(const [x,z] of [[6,2],[18,2],[6,6],[18,6],[9,2],[15,2]]){
+          if(getV(x,5,z)!==BLK.OBSIDIAN || isBlockCutaway(x,5,z))continue;
+          for(const y of [3.14,5.77,6.04])drawGeo(GEO.col,x-12.5,y,z-11.5,.96,.23,.96,TEX.stone,[1,.82,.63,1]);
+          drawGeo(GEO.col,x-12.5,5.92,z-11.5,.85,.08,.85,TEX.crystal,[1,.64,.24,1],.65);
         }
       }
 
+      if(cinematic)optics.drawCast(cam.dist,()=>actors.shade(cam,lightVP,lPos,lCol,lRad,lc,valley.day()));
       // === PASS 2: SHIMMERING EMERALD BROOK RIVER WATER ===
-      if (!isBlueprintMode) {
+      if (!creative && !isBlueprintMode) {
         gl.useProgram(waterProg);
         gl.bindVertexArray(GEO.cube.vao);
         gl.uniformMatrix4fv(uW.vp, false, cam.viewProj);
-        gl.uniform1f(uW.t, timeSec);
+        gl.uniform1f(uW.t,timeSec);gl.uniform1f(uW.day,valley.day());gl.uniform3fv(uW.eye,eye);
+        gl.uniform3fv(uW.lp,lPos);gl.uniform3fv(uW.lc,lCol);gl.uniform1i(uW.ln,lc);
         // River strip covering x = 13..14 (world x = 0..2), z = 8..23 (world z = -4..12)
         gl.uniformMatrix4fv(uW.m, false, mat4TRSY(1.0, 1.56, 4.0, 2.15, 0.08, 16.0, 0));
         gl.drawArrays(gl.TRIANGLES, 0, 6); // Top water face!
@@ -2382,6 +2111,10 @@
       // Translucent Glass Windows
       gl.useProgram(meshProg);
       gl.depthMask(false);
+      if(!isBlueprintMode)for(const i of bridges){
+        const x=i%VW-HALF_X+.5,z=Math.floor(i/VW)%VD-HALF_Z+.5,y=Math.floor(i/(VW*VD));
+        drawGeo(GEO.cube,x,y+.48,z,.96,.038,.96,TEX.ice,[.24,.86,1,.55],.76);
+      }
       for (const [gx,gy,gz,al] of glassQ) drawGeo(GEO.cube, gx, gy, gz, 0.98, 0.98, 0.98, TEX.glass, [0.78,0.95,1,al*0.64], 0.24);
       gl.depthMask(true);
 
@@ -2427,7 +2160,7 @@
       gl.useProgram(spriteProg); gl.bindVertexArray(GEO.quad.vao);
       gl.uniformMatrix4fv(uS.vp, false, cam.viewProj);
       gl.uniform3fv(uS.lp, lPos); gl.uniform3fv(uS.lc, lCol); gl.uniform1fv(uS.lr, lRad); gl.uniform1i(uS.ln, lc);
-      gl.uniform1i(uS.tex, 0);
+      gl.uniform1i(uS.tex, 0);gl.uniform1f(uS.day,isBlueprintMode?1:valley.day());
 
       function drawQuad(tex, pos, sz, r, u, tint, fx=0, fl=0, lit=0) {
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -2450,51 +2183,76 @@
       }
 
       if (!isOrtho) {
+        if(!isBlueprintMode){
+          for(const [x,z,size] of forest){
+            const d=Math.hypot(x-cam.x,z-cam.z);
+            const back=(x-cam.x)*Math.sin(cam.yaw)+(z-cam.z)*Math.cos(cam.yaw);
+            if(back>1 || d>36) continue;
+            const k=Math.min(1,d/32);
+            drawQuad(TEX.trees[Math.abs(Math.floor(x+z))%8],[x,size*.47-.4,z],[size*.95,size],cam.right,cam.up,[.71-k*.34,.83-k*.26,.95,1]);
+          }
+          const nearbyFoes=enemies.filter(e=>Regions.target(e)&&Math.hypot(e.x-player.x,e.z-player.z)<6);
+          for(const [i,[gx,y,gz]] of decorTrees.entries()){
+            if(getV(gx,y-1,gz)!==BLK.GRASS||getV(gx,y,gz))continue;
+            const x=gx-12.5,z=gz-11.5,size=4.3+i%4*.45;
+            const dx=x-player.x,dz=z-player.z;
+            if(Math.abs(dx*cam.right[0]+dz*cam.right[2])<2 && dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw)>-1)continue;
+            const obscures=nearbyFoes.some(e=>{
+              const forward=(x-e.x)*Math.sin(cam.yaw)+(z-e.z)*Math.cos(cam.yaw);
+              return forward>-.35&&e.y+.85+forward*Math.tan(cam.pitch)<y+size&&
+                Math.abs((x-e.x)*cam.right[0]+(z-e.z)*cam.right[2])<size*.39;
+            });
+            if(obscures)gl.depthMask(false);
+            drawQuad(TEX.trees[i%8],[x,y+size*.48,z],[size*.9,size],cam.right,[.017*Math.sin(i+timeSec),1,0],[1,1,1,obscures?.16:1]);
+            if(obscures)gl.depthMask(true);
+          }
+        }
+        if(!creative&&!isBlueprintMode&&!isBuildMode){
+          if(getV(9,1,17)===BLK.COBBLE)
+            drawQuad(TEX.dial,[-3.5,2.012,5.5],[3.3,3.3],[1,0,0],[0,0,1],[.94,.86,.74,.78]);
+          for(const [x,z] of [[4,19],[5,19],[11,20],[3,13],[16,17]]){
+            if(getV(x,2,z)||!getV(x,1,z)||Math.hypot(player.x-x+12.5,player.z-z+11.5)<1.1)continue;
+            drawQuad(TEX.supplies,[x-12.5,2.5,z-11.5],[1.25,1.1],cam.right,cam.up,[1,1,1,1],x%2);
+          }
+          if(cottage&&!hideRoof) drawQuad(TEX.banner,[-8,4.39,7.38],[1.04,1.91],[1,0,0],[.02*Math.sin(timeSec*2),1,0],[1,1,1,1]);
+          for(const x of [-6.5,5.5,-3.5,2.5]){
+            const z=Math.abs(x)>4?-5.5:-9.5;
+            if(getV(x+12.5,5,z+11.5)===BLK.OBSIDIAN&&!isBlockCutaway(x+12.5,5,z+11.5))
+              drawQuad(TEX.banner,[x,4.92,z+.52],[1.22,2.28],[1,0,0],[.055*Math.sin(timeSec*2+x),1,0],[.88,.89,.96,1]);
+          }
+        }
         // Contact shadows & Telegraphs
         gl.depthMask(false);
         const pSup = getSupportHeight(player.x, player.z, player.y, true);
-        drawQuad(TEX.glow, [player.x, pSup+0.04, player.z], [0.95,0.95], [1,0,0], [0,0,1], [0,0,0,0.58]);
+        drawQuad(TEX.glow, [player.x+.08, pSup+0.04, player.z+.05], [1.01,.58], [1,0,0], [0,0,1], [0,0,0,0.58]);
         for (const npc of worldNpcs) drawQuad(TEX.glow, [npc.x, npc.y+0.04, npc.z], [0.9,0.9], [1,0,0], [0,0,1], [0,0,0,0.52]);
         for (const en of enemies) {
-          if (en.hp<=0) continue;
+          if(!Regions.visible(en))continue;
           drawQuad(TEX.glow, [en.x, en.y+0.04, en.z], [en.r*2.2,en.r*2.2], [1,0,0], [0,0,1], [0,0,0,0.58]);
-          if (en.telegraph>0) {
-            const rad = en.kind==='boss'?(en.atkType===0?7.8:3.8):(en.kind==='golem'?5.2:2.0);
-            drawQuad(TEX.ring, [en.x, en.y+0.07, en.z], [rad,rad], [1,0,0], [0,0,1], [1,0.18,0.22,0.65+Math.sin(timeSec*26)*0.28]);
-          }
+          if(en.telegraph>0&&en.kind!=='boss'&&cinematic&&!isBuildMode)Beasts.warn(en,drawQuad);
         }
-        for (const rz of runeZones) drawQuad(TEX.ring, [rz.x,rz.y,rz.z], [rz.radius*2,rz.radius*2], [1,0,0], [0,0,1], [rz.col[0],rz.col[1],rz.col[2],0.9]);
+        for (const rz of runeZones) drawQuad(TEX.ring, [rz.x,rz.y,rz.z], [rz.radius*32/13,rz.radius*32/13], [1,0,0], [0,0,1], [rz.col[0],rz.col[1],rz.col[2],0.9]);
         gl.depthMask(true);
 
+        if(cottage&&!hideRoof){
+          gl.depthMask(false);
+          for(let i=0;i<10;i++){
+            const f=(timeSec*.23+i/10)%1;
+            drawQuad(TEX.glow,[-8.85+f*.6+Math.sin(i+timeSec)*.12,6.54+f*2,3],[.4+f,.5+f],cam.right,cam.up,[.86,.8,.78,.22*(1-f)]);
+          }
+          gl.depthMask(true);
+        }
         // Swaying Meadow Flowers (Classic HD-2D Parallax Foliage!)
         if (!isBlueprintMode) {
           for (const [fx,fy,fz,ph] of flowerPts) {
+            const gx=Math.floor(fx+HALF_X),gz=Math.floor(fz+HALF_Z);
+            if(getV(gx,1,gz)!==BLK.GRASS||getV(gx,2,gz)||Math.hypot(fx-cam.x,fz-cam.z)>11)continue;
             const sway = Math.sin(timeSec*2.4 + ph)*0.04;
             drawQuad(TEX.flowerTuft, [fx+sway, fy+0.28, fz], [0.58, 0.58], cam.right, cam.up, [1,1,1,1], 0, 0, 1);
           }
         }
 
-        // Named Outlined 32x48 Town NPCs
-        for (const npc of worldNpcs) {
-          const nbob = Math.sin(timeSec*2.8 + npc.x)*0.03;
-          drawQuad(npc.tex, [npc.x, npc.y+0.88+nbob, npc.z], [1.22, 1.82], cam.right, cam.up, [1,1,1,1], 0, 0, 1);
-        }
-
-        // Enemies & Towering Boss Solaris!
-        for (const en of enemies) {
-          if (en.hp<=0) continue;
-          const tex = en.kind==='boss'?TEX.boss:(en.kind==='golem'?TEX.golem:(en.kind==='stalker'?TEX.stalker:TEX.slime));
-          const sz = en.kind==='boss'?[2.6,3.45]:(en.kind==='golem'?[1.55,1.95]:(en.kind==='stalker'?[1.25,1.6]:[1.15,1.15]));
-          const brokenBob = en.brokenTimer>0 ? -0.15 : (en.kind==='boss'?Math.sin(timeSec*3.2)*0.16:(en.kind==='slime'?Math.abs(Math.sin(timeSec*6))*0.12:0));
-          const tint = en.brokenTimer>0 ? [1.2, 1.05, 0.65, 1] : (en.slow>0 ? [0.65,0.9,1.25,1] : [1,1,1,1]);
-          drawQuad(tex, [en.x, en.y+sz[1]*0.48+brokenBob, en.z], sz, cam.right, cam.up, tint, en.facingRight?0:1, en.hitFlash>0?1:0, 1);
-        }
-
-        // Animated 2-Frame Paper-Doll Hero Sprite!
-        const moving = Math.hypot(player.vx, player.vz) > 0.65;
-        const heroTex = (moving && player.grounded && Math.floor(timeSec * 9) % 2 === 1) ? TEX.hero1 : TEX.hero0;
-        const bob = (moving && player.grounded) ? Math.abs(Math.sin(timeSec*16))*0.1 : Math.sin(timeSec*3.5)*0.025;
-        drawQuad(heroTex, [player.x, player.y+0.88+bob, player.z], [1.25*(player.attackAnim>0?1.1:1), 1.86], cam.right, cam.up, [1,1,1,1], player.facingRight?0:1, player.hitFlash>0?1:0, 1);
+        if(!isBlueprintMode)valley.draw(timeSec,drawQuad);
       }
 
       // === PASS 4: ADDITIVE LUMINOUS BEAMS, VOLUMETRIC GOD RAYS, SUN MOTES & VFX ===
@@ -2502,31 +2260,45 @@
 
       // Slanting Volumetric Golden Sunbeams (God Rays across the Village & North Sanctuary!)
       if (!isBlueprintMode && !isOrtho) {
-        const raySpots = [[-6.5, 4.6, 5.5], [1.2, 4.8, 3.8], [-0.5, 5.8, -7.2], [5.8, 4.8, 1.5]];
-        for (const [rx, ry, rz] of raySpots) {
-          const al = 0.24 + Math.sin(timeSec*0.9 + rx)*0.06;
-          drawQuad(TEX.godRay, [rx, ry, rz], [2.8, 7.6], cam.right, [0.22, 0.97, 0.08], [1.0, 0.88, 0.58, al]);
-        }
         // Floating Golden Sunlight Dust Motes!
         for (const m of sunMotes) {
           const mx=m.x+Math.sin(timeSec*m.s+m.p)*0.9, my=m.y+Math.cos(timeSec*m.s*0.8+m.p)*0.35, mz=m.z+Math.cos(timeSec*m.s*0.6+m.p)*0.9;
-          drawQuad(TEX.glow, [mx,my,mz], [0.22,0.22], cam.right, cam.up, [1.0, 0.86, 0.45, 0.35+0.35*Math.sin(timeSec*2.6+m.p)]);
+          drawQuad(TEX.glow, [mx,my,mz], [0.115,0.115], cam.right, cam.up, [1.0, 0.86, 0.45, 0.28+0.26*Math.sin(timeSec*2.6+m.p)]);
         }
       }
 
+      if(!isOrtho&&!isBlueprintMode){
+        for(const a of valley.arcs){
+          const d=[a.tx-a.x,a.ty-a.y,a.tz-a.z],len=Math.hypot(...d)||1;
+          const mid=[(a.tx+a.x)/2,(a.ty+a.y)/2,(a.tz+a.z)/2];
+          const axis=d.map(v=>v/len);
+          drawQuad(TEX.glow,mid,[len*1.65,.33],axis,cam.up,[...a.rgb,a.life*4]);
+          drawQuad(TEX.glow,mid,[len*1.55,.075],axis,cam.up,[1,1,1,a.life*4]);
+        }
+      }
       // Open-Air Optical Beams (Visible Air Distance Decay!)
       for (const seg of beamSegments) {
         if (isBlueprintMode && seg.y > bpSliceY) continue;
         const x1=seg.x1-HALF_X+0.5, z1=seg.z1-HALF_Z+0.5, x2=seg.x2-HALF_X+0.5, z2=seg.z2-HALF_Z+0.5;
         const dx=x2-x1, dz=z2-z1, len=Math.hypot(dx,dz); if (len<0.05) continue;
         const midX=(x1+x2)/2, midZ=(z1+z2)/2, by=seg.y+0.56, rgb=maskToRgb(seg.mask), avgP=(seg.p1+seg.p2)*0.5;
-        const thick=Math.max(0.14,Math.min(0.42,0.14+(avgP/92)*0.3)), al=Math.max(0.32,Math.min(0.95,0.25+(avgP/92)*0.7));
+        const thick=.06+.08*avgP/92, al=.26+.26*avgP/92;
         const dv=[dx/len,0,dz/len], pv=[-dz/len,0,dx/len];
         drawQuad(TEX.glow, [midX,by,midZ], [len+0.35,thick*1.7], dv, pv, [rgb[0],rgb[1],rgb[2],al]);
         drawQuad(TEX.glow, [midX,by,midZ], [len+0.2,thick*0.5], dv, pv, [1,1,1,al*0.85]);
+        if(!isOrtho){
+          drawQuad(TEX.glow,[midX,seg.y+.018,midZ],[len*1.33,.78],dv,pv,[...rgb,.19]);
+          const progress=(timeSec*.69+x1*.41+z1*.38)%1;
+          const f=progress<0?progress+1:progress;
+          drawQuad(TEX.glow,[x1+dx*f,by,z1+dz*f],[.145,.145],cam.right,cam.up,[...rgb,.85]);
+        }
         if (!isOrtho) drawQuad(TEX.glow, [midX,by,midZ], [len+0.35,thick*1.35], dv, [0,1,0], [rgb[0],rgb[1],rgb[2],al*0.8]);
       }
 
+      if(!isBlueprintMode)for(const {x,y,z,i} of Works.cells){
+        const part=Works.get(vMeta[i]);
+        if(part.effect==='lamp'&&Works.value(i))drawQuad(TEX.glow,[x-HALF_X+.5,y+.8,z-HALF_Z+.5],[1.55,1.55],cam.right,cam.up,[...maskToRgb(part.color),.65]);
+      }
       // Radiant Auras, Overclocked Beacons, Chest Glow & Torch Halos
       for (const {x,y,z,i} of exposedList) {
         if (isBlueprintMode && y > bpSliceY) continue;
@@ -2534,38 +2306,48 @@
         if (t===BLK.CRYSTAL) { const rgb=maskToRgb(vMeta[i]>>2); drawQuad(TEX.glow,[wx,y+0.09,wz],[3.2,3.2],[1,0,0],[0,0,1],[rgb[0],rgb[1],rgb[2],0.26]); }
         else if (t===BLK.BEACON) {
           const ev=beaconEval.get(i); if (!ev||ev.status===0) continue;
-          const rgb=maskToRgb(ev.filter||7), over=ev.status===2, hs=over?4.6:2.4, ws=over?1.4:0.85;
-          if (!isOrtho) { drawQuad(TEX.glow,[wx,y+hs*0.5+0.5,wz],[ws,hs],cam.right,cam.up,[rgb[0],rgb[1],rgb[2],over?0.8:0.52]); drawQuad(TEX.glow,[wx,y+hs*0.5+0.5,wz],[ws*0.32,hs],cam.right,cam.up,[1,1,1,over?0.95:0.65]); }
+          const rgb=maskToRgb(ev.filter||7), over=ev.status===2, hs=over?2.8:1.6, ws=over?.85:.55;
+          if (!isOrtho) { drawQuad(TEX.glow,[wx,y+hs*0.5+0.5,wz],[ws,hs],cam.right,cam.up,[rgb[0],rgb[1],rgb[2],over?.36:.22]); drawQuad(TEX.glow,[wx,y+hs*0.5+0.5,wz],[ws*0.32,hs],cam.right,cam.up,[1,1,1,over?.34:.18]); }
           else drawQuad(TEX.glow,[wx,y+0.65,wz],[over?2.1:1.3,over?2.1:1.3],[1,0,0],[0,0,1],[rgb[0],rgb[1],rgb[2],0.8]);
         } else if (t===BLK.FORGE && forgeLightState.status>0 && !isOrtho) {
-          drawQuad(TEX.glow,[wx,y+1.25,wz],[forgeLightState.status===2?2.4:1.4,forgeLightState.status===2?2.4:1.4],cam.right,cam.up,[1,0.68,0.22,0.58]);
+          drawQuad(TEX.glow,[wx,y+1.25,wz],[forgeLightState.status===2?1.65:1.1,forgeLightState.status===2?1.65:1.1],cam.right,cam.up,[1,.58,.19,.32]);
         }
       }
       for (const ch of worldChests) if (!ch.opened && !isBlueprintMode) drawQuad(TEX.glow,[ch.x,ch.y+0.6,ch.z],[1.2,1.2],cam.right,cam.up,[1,0.86,0.3,0.42+Math.sin(timeSec*4)*0.12]);
-      for (const [tx,ty,tz] of torchPts) drawQuad(TEX.glow,[tx,ty,tz],[1.5,1.5],cam.right,cam.up,[1,0.62,0.2,0.72]);
+      for (const [tx,ty,tz] of torchPts) drawQuad(TEX.glow,[tx,ty,tz],[1.45,1.45],cam.right,cam.up,[1,.54,.14,.42]);
       for (const lo of lootOrbs) {
         drawQuad(TEX.glow,[lo.x,lo.y+0.2,lo.z],[0.65,0.65],cam.right,cam.up,[lo.color[0],lo.color[1],lo.color[2],0.95]);
         if (lo.kind==='item') drawQuad(TEX.glow,[lo.x,lo.y+1.1,lo.z],[0.42,2.2],cam.right,cam.up,[lo.color[0],lo.color[1],lo.color[2],0.75]);
       }
-      for (const af of afterimages) drawQuad(TEX.hero1,[af.x,af.y+0.88,af.z],[1.25,1.86],cam.right,cam.up,[af.col[0],af.col[1],af.col[2],af.life*2],af.facingRight?0:1);
+      if(cinematic)Traversal.draw(drawQuad);
+      for(const af of afterimages){
+        drawQuad(TEX.glow,[af.x,af.y+.72,af.z],[.48,1.28],cam.right,cam.up,[...af.col,af.life*1.62]);
+        drawQuad(TEX.glow,[af.x,af.y+.38,af.z],[.84,.16],cam.right,cam.up,[...af.col,af.life*2.3]);
+      }
       for (const sl of slashes) { const rx=[Math.cos(sl.angle),0,Math.sin(sl.angle)], rz=[-Math.sin(sl.angle),0,Math.cos(sl.angle)]; drawQuad(TEX.slash,[sl.x,sl.y,sl.z],[sl.size,sl.size],rx,rz,[sl.col[0],sl.col[1],sl.col[2],sl.life/sl.maxLife]); }
       for (const pr of projectiles) { drawQuad(TEX.glow,[pr.x,pr.y,pr.z],[pr.size*2.4,pr.size*2.4],cam.right,cam.up,[pr.col[0],pr.col[1],pr.col[2],0.95]); drawQuad(TEX.glow,[pr.x,pr.y,pr.z],[pr.size,pr.size],cam.right,cam.up,[1,1,1,1]); }
       for (const pt of particles) drawQuad(TEX.glow,[pt.x,pt.y,pt.z],[pt.size*2,pt.size*2],cam.right,cam.up,[pt.col[0],pt.col[1],pt.col[2],pt.life/pt.maxLife]);
 
       gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
+      if(cinematic)optics.finish(cam,lightVP,shadowTex,valley.day(),timeSec);
       // Update Diegetic 3D-Projected Overhead Shields, Weaknesses & NPC Nameplates!
       const dLayer = document.getElementById('diegeticLayer');
       if (isOrtho || isBlueprintMode || isModalOpen()) { dLayer.innerHTML = ''; return; }
       let html = '';
+      // Leave the actor's projected silhouette clear, including the boots at close zoom.
+      const head=projectToScreen(player.x,player.y+1.4,player.z);
+      const feet=projectToScreen(player.x,player.y,player.z);
       for (const npc of worldNpcs) {
-        const p = projectToScreen(npc.x, npc.y + 2.05, npc.z);
+        if(Math.hypot(npc.x-player.x,npc.z-player.z)>3.2)continue;
+        const p = projectToScreen(npc.x, npc.y + 1.45, npc.z);
+        if(p&&head&&feet&&Math.abs(p.sx-head.sx)<10&&p.sy>head.sy-1&&p.sy<feet.sy+5)continue;
         if (p && p.sx>2 && p.sx<98 && p.sy>4 && p.sy<96) {
           html += `<div class="overhead-tag text-xs font-semibold text-amber-200 px-1.5 py-0.5 rounded bg-black/55 border border-amber-400/35" style="left:${p.sx}%;top:${p.sy}%">${npc.name}</div>`;
         }
       }
       for (const en of enemies) {
-        if (en.hp<=0 || en.kind==='boss') continue;
+        if (!Regions.target(en)||en.kind==='boss'||Math.hypot(en.x-player.x,en.z-player.z)>9) continue;
         const p = projectToScreen(en.x, en.y + (en.kind==='golem'?2.2:1.75), en.z);
         if (p && p.sx>2 && p.sx<98 && p.sy>4 && p.sy<96) {
           const hpPct = Math.round((en.hp/en.maxHp)*100);
@@ -2677,14 +2459,16 @@
       if (opening) { if (id==='equipModal') renderEquipModal(); if (id==='forgeModal') renderForgeModal(); }
     }
     function syncModesUI() {
-      document.getElementById('combatBar').classList.toggle('hidden', isBuildMode || isBlueprintMode);
+      Combat.clearActions();
+      Regions.refresh();
+      document.querySelectorAll('.build-slot').forEach(el=>el.classList.toggle('active',Number(el.dataset.b)===selectedBlock));
       document.getElementById('buildBar').classList.toggle('hidden', !isBuildMode || isBlueprintMode);
       document.getElementById('blueprintBar').classList.toggle('hidden', !isBlueprintMode);
       document.getElementById('ctElevator').classList.toggle('hidden', !isBlueprintMode);
       document.getElementById('questBox').classList.toggle('hidden', isBlueprintMode);
       document.getElementById('probeBox').classList.toggle('hidden', !isBlueprintMode && !isBuildMode);
       document.getElementById('tiltShiftLayer').style.opacity = (isBlueprintMode || isOrtho) ? '0' : '1';
-      document.getElementById('btnMode').textContent = isBuildMode ? '🏗 建造模式 (B回冒险)' : '⚔ 冒险模式 (B建造)';
+      document.getElementById('btnMode').textContent = isBuildMode?'退出建造 B':'进入建造 B';
       document.getElementById('btnMode').classList.toggle('active', !isBlueprintMode);
       document.getElementById('btnBlueprint').classList.toggle('active', isBlueprintMode);
       document.getElementById('btnCamLock').textContent = camLocked ? '🔒 视角锁定 (L解锁)' : '🔓 视角自由 (L锁)';
@@ -2707,6 +2491,24 @@
       syncHudWeapons();
     }
 
+    Studio.bind();
+    for(const b of document.querySelectorAll('.worldBtn')){
+      b.textContent=creative?'返回冒险谷地　↗':'进入创造平原　↗';
+      b.onclick=()=>{
+        if(demoStarted&&!saveJourney()){b.textContent='无法存档，未切换';return}
+        location.hash=creative?'valley':'creative';
+        location.reload();
+      };
+    }
+    if(creative){
+      document.querySelector('#titleOverlay p').textContent='眼前的星穹门廊由普通器件搭建。按 M 打开蓝图架，拆解、重组、创造。';
+      document.getElementById('startBtn').textContent='进入创造平原';
+      document.getElementById('nextRun').hidden=true;
+      document.getElementById('guideBtn').hidden=true;
+      for(const id of ['chapterRule','combatNotes'])document.getElementById(id).hidden=true;
+      cam.dist=17.8;
+      manaShards=9999;
+    }
     // Bindings
     document.getElementById('startBtn').onclick = () => {
       initAudio(); SFX.chest(); demoStarted = true;
@@ -2724,7 +2526,20 @@
     document.getElementById('bpOrthoBtn').onclick = () => { isOrtho=!isOrtho; syncModesUI(); };
     document.getElementById('btnBgm').onclick = () => { audioOn=!audioOn; document.getElementById('btnBgm').textContent = audioOn?'🎵 音乐音效: 开':'🔇 音乐音效: 关'; };
     document.getElementById('btnCamLock').onclick = () => { camLocked=!camLocked; syncModesUI(); };
-    document.getElementById('btnRespawn').onclick = () => { spawnWorldEnemies(); SFX.boss(); spawnBreakPopup('↻ 翡翠溪谷怪物与星棱 Boss 已重生！', '#fbbf24'); };
+    const byId=id=>document.getElementById(id);
+    byId('openJournal').onclick=byId('resume').onclick=byId('peaceStatus').onclick=toggleJournal;
+    byId('tripMode').onclick=Regions.toggle;
+    byId('peaceBag').onclick=()=>{if(!isModalOpen())toggleModal('equipModal')};
+    byId('peaceForge').onclick=()=>{if(!isModalOpen())toggleModal('forgeModal')};
+    byId('peaceAction').onclick=()=>{if(!isModalOpen())triggerWorldInteract()};
+    byId('guideBtn').onclick=()=>showGuide(byId('fieldGuide').hidden);
+    byId('quickBuild').onclick=()=>{if(!isModalOpen())byId('btnMode').click()};
+    byId('gardenHint').onclick=()=>{if(!isModalOpen()&&!isBlueprintMode)valley.farm()};
+    byId('nextRun').onclick=()=>{Expedition.next();toggleJournal()};
+    byId('manualSave').onclick=()=>{if(saveJourney())byId('saveState').textContent='已保存 · '+new Date().toLocaleTimeString()};
+    for(const id of ['btnMode','btnEquip','btnForge','btnBlueprint']){
+      byId(id).addEventListener('click',()=>byId('journal').classList.add('hidden'),true);
+    }
     document.getElementById('potionBtn').onclick = usePotion;
     document.getElementById('slotMainBtn').onclick = () => { activeWeaponSlot='mainWeapon'; player.swapHasteTimer=1.2; recomputeHeroStats(); syncHudWeapons(); };
     document.getElementById('slotSubBtn').onclick = () => { activeWeaponSlot='subWeapon'; player.swapHasteTimer=1.2; recomputeHeroStats(); syncHudWeapons(); };
@@ -2755,6 +2570,9 @@
     canvas.addEventListener('contextmenu', e=>e.preventDefault());
     canvas.addEventListener('mousedown', e => {
       if (isModalOpen()) return;
+      const bounds=canvas.getBoundingClientRect();
+      mouseNdc={x:(e.clientX-bounds.left)*2/bounds.width-1,y:1-(e.clientY-bounds.top)*2/bounds.height};
+      updateRayPick();
       initAudio();
       if (isBlueprintMode) {
         const c=rayPick.sliceCell; if (!c) return;
@@ -2765,13 +2583,7 @@
         else if (bpTab===2) {
           if (bpCopySubMode==='copy') { isDragBp=true; dragStart={...c}; dragCur={...c}; }
           else {
-            for (const b of savedBp.blocks) {
-              const [rx,rz]=rotateOffset(b.x,b.z,savedBp.w,savedBp.d,ghostRot), tx=c.x+rx, ty=bpSliceY+b.y, tz=c.z+rz;
-              if (!inBounds(tx,ty,tz)||ty===0) continue;
-              let m=b.m; if (b.t===BLK.CRYSTAL) m=((m>>2)<<2)|(((m&3)+ghostRot)%4);
-              if (b.t!==BLK.AIR) setV(tx,ty,tz,b.t,m); if (b.f) setFiber(tx,ty,tz,true);
-            }
-            recomputeWorld(); SFX.forge(); spawnBreakPopup('✦ 蓝图虚影一键建成!', '#4ade80');
+            try{Studio.paste(savedBp,c,ghostRot)}catch(err){spawnBreakPopup(err.message)}
           }
         }
         return;
@@ -2779,6 +2591,7 @@
       if (isBuildMode) {
         if (e.button===2) {
           if (!rayPick.hit || rayPick.hit.y===0 || getV(rayPick.hit.x,rayPick.hit.y,rayPick.hit.z)===BLK.FORGE) return;
+          Studio.remember([rayPick.hit]);
           setV(rayPick.hit.x,rayPick.hit.y,rayPick.hit.z,BLK.AIR); recomputeWorld(); SFX.block(true);
         } else {
           if (rayPick.hit && getV(rayPick.hit.x,rayPick.hit.y,rayPick.hit.z)===BLK.BEACON && selectedBlock===BLK.BEACON) {
@@ -2789,9 +2602,14 @@
           const {x,y,z}=rayPick.place; let meta=selectedShape;
           if (selectedBlock===BLK.CRYSTAL) meta=(([1,2,4,7].includes(selectedColor)?selectedColor:7)<<2)|selectedDir;
           else if (selectedBlock===BLK.MIRROR) meta=selectedDir%2; else if (selectedBlock===BLK.BEACON) meta=selectedColor;
+          if(y===0||getV(x,y,z)!==BLK.AIR||valley.gardens.some(g=>g.id===vIdx(x,y,z)))return;
+          if(Math.abs(x-HALF_X+.5-player.x)<.74&&Math.abs(z-HALF_Z+.5-player.z)<.74&&y+1>player.y&&y<player.y+1.5)return;
+          if(selectedBlock===BLK.MACHINE)meta=Studio.selected*4+selectedDir;
+          Studio.remember([{x,y,z}]);
           setV(x,y,z,selectedBlock,meta); recomputeWorld(); SFX.block(false);
         }
       } else {
+        if(!Regions.fighting())return;
         if (e.button===0) { mouseDownLeft=true; player.bufAtk=0.14; }
         else if (e.button===2) triggerWeaponSkill();
       }
@@ -2801,11 +2619,11 @@
       if (isBlueprintMode && isDragBp) {
         if (bpTab===2 && bpCopySubMode==='copy' && dragStart && dragCur) {
           const minX=Math.min(dragStart.x,dragCur.x), maxX=Math.max(dragStart.x,dragCur.x), minZ=Math.min(dragStart.z,dragCur.z), maxZ=Math.max(dragStart.z,dragCur.z);
-          const maxY=Math.min(VH-1, bpSliceY+3), blocks=[];
+          const maxY=VH-1, blocks=[];
           for (let y=bpSliceY;y<=maxY;y++) for (let z=minZ;z<=maxZ;z++) for (let x=minX;x<=maxX;x++) {
-            const i=vIdx(x,y,z); if (vType[i]!==BLK.AIR||vFiber[i]) blocks.push({x:x-minX,y:y-bpSliceY,z:z-minZ,t:vType[i],m:vMeta[i],f:vFiber[i]});
+            const i=vIdx(x,y,z); if (vType[i]!==BLK.FORGE&&(vType[i]!==BLK.AIR||vFiber[i])) blocks.push({x:x-minX,y:y-bpSliceY,z:z-minZ,t:vType[i],m:vMeta[i],f:vFiber[i]});
           }
-          if (blocks.length) { savedBp={w:maxX-minX+1,h:maxY-bpSliceY+1,d:maxZ-minZ+1,blocks}; bpCopySubMode='paste'; syncModesUI(); SFX.loot(); }
+          if (blocks.length) { savedBp={w:maxX-minX+1,h:1+Math.max(...blocks.map(b=>b.y)),d:maxZ-minZ+1,blocks}; bpCopySubMode='paste'; syncModesUI(); SFX.loot(); }
         }
         isDragBp=false; dragStart=dragCur=null;
       }
@@ -2813,14 +2631,30 @@
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
       if (isOrtho) cam.orthoHalf=Math.max(5.0,Math.min(15.5,cam.orthoHalf+e.deltaY*0.005));
-      else cam.dist=Math.max(8.5,Math.min(22.0,cam.dist+e.deltaY*0.009));
+      else cam.dist=Math.max(6.3,Math.min(29.0,cam.dist+e.deltaY*0.009));
     }, { passive: false });
 
     window.addEventListener('keydown', e => {
+      if(!document.getElementById('studio').classList.contains('hidden')){
+        if(e.code==='Escape')Studio.close();
+        return;
+      }
+      if(e.metaKey||e.ctrlKey)return;
       keys[e.code] = true;
       if (['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown'].includes(e.code)) e.preventDefault();
-      if (e.code==='Escape') { ['equipModal','forgeModal','shopModal','dialogueModal'].forEach(id=>document.getElementById(id).classList.add('hidden')); return; }
-      if (!demoStarted) return;
+      if(e.code==='Space'&&e.target?.tagName==='BUTTON')e.target.blur();
+      if (e.repeat || e.isComposing)return;
+      if(!demoStarted){if(e.code==='Enter')byId('startBtn').click();return}
+      if(e.code==='Escape'){
+        if(!isModalOpen()||!byId('journal').classList.contains('hidden'))toggleJournal();
+        else for(const id of ['equipModal','forgeModal','shopModal','dialogueModal'])byId(id).classList.add('hidden');
+        return;
+      }
+      if(!byId('journal').classList.contains('hidden'))return;
+      if(e.code==='KeyM'&&!isModalOpen()){Studio.show();return}
+      if(e.code==='KeyJ'&&!isModalOpen()){Studio.flip();return}
+      if(e.code==='KeyZ'&&(isBuildMode||isBlueprintMode)&&!isModalOpen()){Studio.undo();return}
+      if(e.code==='KeyT'&&!isModalOpen()&&!isBlueprintMode){valley.farm();return}
       if (e.code==='KeyI') { toggleModal('equipModal'); return; }
       if (e.code==='KeyG') { toggleModal('forgeModal'); return; }
       if (isModalOpen()) return;
@@ -2838,12 +2672,12 @@
         return;
       }
       if (e.code==='KeyC') { player.dropThrough=0.22; return; }
-      if (e.code==='Space' && !isOrtho) {
-        if (player.grounded || player.coyote>0) { player.vy=10.2; player.grounded=false; player.coyote=0; SFX.jump(false); }
-        else if (player.airJumpsLeft>0) { player.vy=9.8; player.airJumpsLeft--; SFX.jump(true); spawnParticles(player.x,player.y+0.1,player.z,[1,0.88,0.35],12,3.8); }
-      }
+      if(e.code==='Space'&&!isOrtho)Traversal.jump();
+      if(e.code==='KeyX'&&!isOrtho&&!isBuildMode&&!isBlueprintMode)Traversal.hook();
+      if(e.code==='BracketLeft')cam.pitch=Math.max(.32,cam.pitch-.08);
+      if(e.code==='BracketRight')cam.pitch=Math.min(1.18,cam.pitch+.08);
       if (e.code==='ShiftLeft'||e.code==='ShiftRight') player.bufDash=0.14;
-      if (e.code==='KeyF' && !isBuildMode && !isBlueprintMode) triggerWeaponSkill();
+      if (e.code==='KeyF' && Regions.fighting()) triggerWeaponSkill();
       const num = Number(e.key);
       if (e.key>='0' && e.key<='9') {
         if (isBlueprintMode && num>=1 && num<=3) { bpTab=num-1; syncModesUI(); }
@@ -2858,14 +2692,19 @@
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+    restoreJourney();
     syncModesUI();
+    setInterval(saveJourney,15000);
     let lastT=performance.now(), fpsAcc=0, fpsCnt=0;
     function tick(now) {
-      const dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
-      update(dt);
-      render(now/1000);
+      const elapsed=Math.max(0,(now-lastT)/1000); lastT=now;
+      const dt=Math.min(0.05,elapsed);
+      // Short substeps keep physics stable when the display drops frames.
+      const steps=Math.max(1,Math.ceil(dt*90));
+      if(dt>0)for(let i=0;i<steps;i++)update(dt/steps);
+      render(now/1000);Studio.probe();
 
-      fpsAcc+=dt; fpsCnt++;
+      fpsAcc+=elapsed; fpsCnt++;
       if (fpsAcc>=0.4) { document.getElementById('fpsReadout').textContent=`${Math.round(fpsCnt/fpsAcc)} FPS`; fpsAcc=0; fpsCnt=0; }
       document.getElementById('hpBar').style.width=`${(player.hp/player.maxHp)*100}%`;
       document.getElementById('hpText').textContent=`${player.hp} / ${player.maxHp}`;
